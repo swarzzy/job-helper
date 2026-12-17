@@ -120,4 +120,4 @@ See [docs/how-it-works.md](docs/how-it-works.md) for the design and the Tempo an
 
 ## Fonts
 
-[Inter](https://github.com/rsms/inter) and [Geist Mono](https://github.com/vercel/geist-font) are included under the SIL Open Font License. The licence texts are in `public/fonts`.
+[Inter](https://github.com/rsms/inter) is included under the SIL Open Font License. The licence text is in `public/fonts`.
