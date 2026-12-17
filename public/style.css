@@ -22,9 +22,9 @@
 
   /* Day bands: tint, then the colour of the icon and bar on it */
   --gray-band: light-dark(#f4f5f6, #1b1c1f);   --gray-ink: light-dark(#6b7280, #9ea2ab);
-  --green-band: light-dark(#eefbf2, #18201b);  --green-ink: light-dark(#16a34a, #4ec57d);
-  --orange-band: light-dark(#fff3e4, #251e16); --orange-ink: light-dark(#e8650a, #ff9d4d);
-  --pink-band: light-dark(#fdeaf4, #231b20);   --pink-ink: light-dark(#d6408c, #f283b6);
+  --green-band: light-dark(#eefbf2, #14211b);  --green-ink: light-dark(#16a34a, #22c55e);
+  --orange-band: light-dark(#fff3e4, #25272b); --orange-ink: light-dark(#f0650a, #ff8a1f); /* a dark orange would be brown */
+  --pink-band: light-dark(#fdeaf4, #241a26);   --pink-ink: light-dark(#e0408f, #f472b6);
 
   --mono: "Geist Mono", "Cascadia Mono", Consolas, monospace;
   font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif;
@@ -35,13 +35,25 @@
 
 /* Job types: --tone-ink colours the icon, --tone fills the chosen one in the form */
 [data-tone=gray] { --tone: #5b606b; --tone-ink: var(--muted); }
-[data-tone=blue] { --tone: #2563eb; --tone-ink: light-dark(#2563eb, #7aa5ff); }
-[data-tone=cyan] { --tone: #0e7490; --tone-ink: light-dark(#0e7490, #4cc3df); }
-[data-tone=green] { --tone: #15803d; --tone-ink: light-dark(#15803d, #5fd08a); }
-[data-tone=amber] { --tone: #b65a08; --tone-ink: light-dark(#b65a08, #f4ab4e); }
-[data-tone=red] { --tone: #dc2626; --tone-ink: light-dark(#dc2626, #ff8f88); }
-[data-tone=pink] { --tone: #c02670; --tone-ink: light-dark(#c02670, #f283b6); }
-[data-tone=violet] { --tone: #7c3aed; --tone-ink: light-dark(#7c3aed, #b394ff); }
+[data-tone=blue] { --tone: #256ff0; --tone-ink: light-dark(#256ff0, #5b9bff); }
+[data-tone=cyan] { --tone: #0a83a3; --tone-ink: light-dark(#0891b2, #22d3ee); }
+[data-tone=green] { --tone: #078a58; --tone-ink: light-dark(#0b9c64, #22c98a); }
+[data-tone=amber] { --tone: #c2620a; --tone-ink: light-dark(#e08600, #fbb024); }
+[data-tone=red] { --tone: #e03538; --tone-ink: light-dark(#e5383b, #ff6b6b); }
+[data-tone=pink] { --tone: #d93384; --tone-ink: light-dark(#e0408f, #f472b6); }
+[data-tone=violet] { --tone: #7c4df0; --tone-ink: light-dark(#7c4df0, #a78bfa); }
+
+/* Projects: full colours, the same in both themes, dark enough for white text */
+[data-color=blue] { --fill: #256ff0; }
+[data-color=green] { --fill: #078a58; }
+[data-color=amber] { --fill: #fbb024; --on-fill: #2a1a00; }
+[data-color=violet] { --fill: #7c4df0; }
+[data-color=pink] { --fill: #d93384; }
+[data-color=cyan] { --fill: #0a83a3; }
+[data-color=red] { --fill: #e03538; }
+[data-color=purple] { --fill: #ab3fd0; }
+[data-color=orange] { --fill: #e8590c; }
+[data-color=teal] { --fill: #0b8277; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -114,28 +126,27 @@ main { position: relative; flex: 1; display: flex; overflow-x: auto; }
 .add { width: 100%; margin: 4px 0; border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); }
 
 .card {
-  display: block; width: 100%; min-height: 0; padding: 10px 11px 11px; margin-bottom: 8px;
+  display: block; width: 100%; min-height: 0; padding: 10px 9px 11px; margin-bottom: 8px;
   text-align: left; white-space: normal; border-radius: 10px;
 }
 .card.dragged { opacity: .4; }
 .card .project { pointer-events: none; } /* or the icon would be dragged instead of the card */
 .day.drop { outline: 2px solid var(--focus); outline-offset: 1px; background: color-mix(in srgb, var(--focus) 8%, var(--page)); }
-.card .issue { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.card .issue { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin-bottom: 5px; } /* the time moves down before a key is cut */
 .key {
-  min-width: 0; padding: 1px 6px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.5 var(--mono); letter-spacing: -.01em;
-  background: light-dark(oklch(.93 .05 var(--hue)), oklch(.33 .07 var(--hue)));
-  color: light-dark(oklch(.43 .14 var(--hue)), oklch(.86 .09 var(--hue)));
+  min-width: 0; padding: 0 7px; border-radius: 99px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11.5px/16px var(--mono); letter-spacing: -.01em;
+  background: var(--fill); color: var(--on-fill, #fff);
 }
 .key.plain, :root[data-keys=plain] .key { padding: 0; background: none; color: var(--muted); font-weight: 400; }
 .card .issue b { margin-left: auto; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .card .what, .card .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .card .title { margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
-.card .what { font-weight: 500; }
+.card .what { min-width: 0; font-weight: 500; }
 .types { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; }
 .types:empty { display: none; }
-.type { display: flex; align-items: center; gap: 6px; max-width: 100%; color: var(--muted); font-size: 12px; font-weight: 400; }
-.type span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.type .type-icon { width: 15px; height: 15px; color: var(--tone-ink); }
+.type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 400; }
+.work { display: flex; align-items: flex-start; gap: 6px; }
+.job { flex: none; display: grid; place-items: center; height: 1.45em; color: var(--muted); } /* as high as a line of text */
 
 .project { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: cover; }
 .project.coming { background: var(--line); }
@@ -163,8 +174,7 @@ body:has(.dashboard:not([hidden])) { height: 100vh; }
 .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
 .panel-head { flex: none; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border-bottom: 1px solid var(--line); }
 .panel-head h3 { font-size: 13.5px; font-weight: 500; }
-.panel-head .type-icon { color: var(--muted); }
-.panel-head .count { color: var(--muted); font-size: 12px; }
+.panel-head .type-icon { color: var(--tone-ink); }
 .panel-body { position: relative; flex: 1; min-height: 0; }
 .panel-body > .busy { background: none; }
 .panel-body > .busy .busy-box { margin: 0 16px; padding: 14px 20px; }

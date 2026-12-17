@@ -81,9 +81,7 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
   function githubRow(i) {
     const [icon, tone] = i.kind === 'issue' ? ['issue', i.state === 'open' ? 'green' : 'violet']
       : i.state === 'merged' ? ['merged', 'violet'] : ['pull', { open: 'green', closed: 'red' }[i.state] ?? 'gray'];
-    const mark = sign(icon);
-    mark.dataset.tone = tone;
-    return h('div', { className: 'item' }, mark,
+    return h('div', { className: 'item' }, sign(icon, tone),
       h('span', { className: 'item-text' },
         h('span', { className: 'item-top' }, i.issue ? keyLabel(i.issue) : null, h('span', { className: 'rest', textContent: `${i.name}, you ${i.did.join(' and ')}`, title: `${i.name}, ${i.state}` })),
         link({ className: 'name', href: i.url, textContent: i.title, title: i.title })),
@@ -114,24 +112,23 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
 
   const cards = {
     tasks: {
-      title: 'Jira tasks', icon: 'tasks', path: () => `interacted?date=${day}`, future: { issues: [] }, empty: () => `Nothing opened or changed in Jira ${when()}.`,
+      title: 'Jira tasks', icon: 'tasks', tone: 'blue', path: () => `interacted?date=${day}`, future: { issues: [] }, empty: () => `Nothing opened or changed in Jira ${when()}.`,
       rows: (d) => d.issues.map(taskRow), issues: (d) => d.issues,
     },
     notices: {
-      title: 'Notifications', icon: 'bell', future: { items: [] },
+      title: 'Notifications', icon: 'bell', tone: 'amber', future: { items: [] },
       // Today also shows yesterday, for what came in after work.
       path: () => `notifications?from=${day === today() ? addDays(day, -1) : day}&to=${day}`,
       empty: () => (day === today() ? 'Nothing since yesterday.' : `Nothing from others ${when()}.`),
       rows: (d) => d.items.map(noticeRow), issues: (d) => d.items.map((n) => n.issue), asking: () => { if (day === today()) startVisit(); }, arrived: (d) => { if (day === today()) markSeen(d.items); },
-      count: (d) => { const n = d.items.filter(isNew).length; return n ? `${n} new` : String(d.items.length); },
     },
     github: {
-      title: 'GitHub', icon: 'branch', path: () => `github?date=${day}`, future: { items: [] }, service: 'github', empty: () => `No work on pull requests or issues ${when()}.`,
+      title: 'GitHub', icon: 'branch', tone: 'violet', path: () => `github?date=${day}`, future: { items: [] }, service: 'github', empty: () => `No work on pull requests or issues ${when()}.`,
       rows: (d) => [...d.items.map(githubRow), d.partial ? h('p', { className: 'foot', textContent: 'GitHub left something out. The token may lack access to some repositories.' }) : null].filter(Boolean),
-      issues: (d) => d.items.map((i) => i.issue).filter(Boolean), count: (d) => String(d.items.length),
+      issues: (d) => d.items.map((i) => i.issue).filter(Boolean),
     },
     calendar: {
-      title: 'Calendar', icon: 'calendar', path: () => `calendar?date=${day}`, service: 'calendar', empty: () => `No events ${when()}.`,
+      title: 'Calendar', icon: 'calendar', tone: 'green', path: () => `calendar?date=${day}`, service: 'calendar', empty: () => `No events ${when()}.`,
       rows: (d) => { const states = eventStates(d.events); return d.events.map((e, i) => eventRow(e, states[i])); },
       issues: (d) => d.events.map((e) => e.issue).filter(Boolean),
     },
@@ -141,13 +138,12 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
   for (const c of Object.values(cards)) {
     c.run = 0;
     c.data = null;
-    c.number = h('span', { className: 'count' });
     c.list = h('div', { className: 'panel-list' });
     c.fetching = h('span', { className: 'fetching', role: 'status', hidden: true }, h('span', { className: 'spinner' }), 'Fetching…');
     c.failed = h('span', { className: 'failed', hidden: true });
     c.problem = h('div', { className: 'busy', hidden: true }, h('div', { className: 'busy-box' }));
     $('today-column').before(h('section', { className: 'panel', 'aria-label': c.title },
-      h('div', { className: 'panel-head' }, sign(c.icon), h('h3', { textContent: c.title }), h('span', { className: 'panel-state' }, c.fetching, c.failed), c.number),
+      h('div', { className: 'panel-head' }, sign(c.icon, c.tone), h('h3', { textContent: c.title }), h('span', { className: 'panel-state' }, c.fetching, c.failed)),
       h('div', { className: 'panel-body' }, c.list, c.problem)));
   }
 
@@ -172,14 +168,12 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
   function draw(c) {
     if (!connected(c)) {
       const { name, about } = SERVICES[c.service];
-      c.number.textContent = '';
       c.list.replaceChildren(note(about, h('button', { textContent: `Connect ${name}`, onclick: () => connect(c.service) })));
       return;
     }
     if (!c.data) return;
     const top = c.list.scrollTop;
     const rows = c.rows(c.data);
-    c.number.textContent = c.count ? c.count(c.data) : String(rows.length);
     c.list.replaceChildren(...(rows.length ? rows : [note(c.empty())]));
     c.list.scrollTop = top;
   }
@@ -189,7 +183,6 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
     if (c.day !== day) { // never show one day's list under another day's name
       c.day = day;
       c.data = null;
-      c.number.textContent = '';
       c.list.replaceChildren();
     }
     if (!connected(c)) {
@@ -262,7 +255,6 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
       forget(`${connecting}?`); // it may be another account
       cards[connecting].data = null;
       cards[connecting].list.replaceChildren();
-      cards[connecting].number.textContent = '';
       setBusy($('connect'), '');
       $('connect').close();
       if (day) load(cards[connecting]);

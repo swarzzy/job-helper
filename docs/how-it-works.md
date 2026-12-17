@@ -123,7 +123,7 @@ Your own actions are left out. A Jira search returns only the latest 20 comments
 
 ## Project colours
 
-Each project gets one of 12 hues. If its icon has a clear colour, the nearest hue is used. Black, grey and missing icons get a hue derived from the project key, kept away from hues already taken. A project seen for the first time waits for its icon, so its colour never changes on screen; this happens once. The style sheet turns the hue into readable light and dark shades.
+Each project gets one of 10 colours. If its icon has a clear colour, the nearest free one is used. Projects with black, grey or missing icons get the next free one, the clearest first: blue, green, yellow, violet and so on. A project seen for the first time waits for its icon, so its colour never changes on screen; this happens once. The shades are in the style sheet (`data-color`): full colours, the same in both themes, each dark enough for white text, except yellow, which has dark text.
 
 The choice is stored in the browser, along with the theme and the on/off setting. Clearing the browser's data may change some colours.
 

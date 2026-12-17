@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } from '../fake/fake-api.js';
 import { createApp } from '../lib/app.js';
 import { parseDuration, formatDuration, mondayOf, addDays, nextStart } from '../public/time.js';
-import { pickHue, mainHue } from '../public/colors.js';
+import { pickColor, mainHue } from '../public/colors.js';
 
 const SETTINGS = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN };
 const ENTRY = { issueId: 1001, date: '2026-03-04', start: '09:00', seconds: 1800, description: 'Test', attributes: { _JobType_: 'jt-2' } };
@@ -40,20 +40,17 @@ test('project colours', () => {
   const fill = (...rgba) => Array.from({ length: 100 }, () => rgba).flat();
   const apart = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
   for (const grey of [[0, 0, 0, 255], [255, 255, 255, 255], [60, 62, 66, 255], [255, 0, 0, 0]]) assert.equal(mainHue(fill(...grey)), null);
-  // A coloured icon gives a close hue; a mostly black one with a colourful mark does too.
+  // A coloured icon gives a close colour; a mostly black one with a colourful mark does too.
   const orange = mainHue(fill(217, 98, 43, 255));
-  assert.ok(apart(pickHue('A', orange, []), orange) <= 15);
+  assert.equal(pickColor(orange, []), 'orange');
   assert.ok(apart(mainHue([...fill(0, 0, 0, 255), ...fill(0, 90, 255, 255).slice(0, 80)]), mainHue(fill(0, 90, 255, 255))) < 1);
-  // Black icons: the same key gives the same colour, different projects clearly different ones.
-  assert.equal(pickHue('ABC', null, []), pickHue('ABC', null, []));
-  const used = [];
-  for (const key of ['ABC', 'ABD', 'XYZ', 'QQQ']) {
-    const hue = pickHue(key, null, used);
-    assert.ok(used.every((u) => apart(u, hue) >= 50), key);
-    used.push(hue);
-  }
-  for (let i = 0; i < 20; i++) used.push(pickHue(`P${i}`, null, used));
-  assert.ok(used.every(Number.isFinite));
+  assert.equal(pickColor(orange, ['orange']), 'red'); // close, but not taken
+  // Black icons: the clearest colours first, skipping those in use.
+  const used = ['green'];
+  for (let i = 0; i < 9; i++) used.push(pickColor(null, used));
+  assert.deepEqual(used.slice(0, 4), ['green', 'blue', 'amber', 'violet']);
+  assert.equal(new Set(used).size, 10);
+  assert.equal(pickColor(null, used), 'blue'); // all are taken: start again
 });
 
 test('weeks and start times', () => {

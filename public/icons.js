@@ -43,7 +43,11 @@ const SIGNS = {
   merged: `${DOT(6, 5.5)}${DOT(6, 18.5)}${DOT(18, 13)}M6 8v8M6 8c1 3.5 5 5 9.5 5`,
   issue: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v2',
 };
-export const sign = (name) => draw('', SIGNS[name]);
+export function sign(name, tone = '') {
+  const svg = draw('', SIGNS[name]);
+  if (tone) svg.dataset.tone = tone;
+  return svg;
+}
 
 export const jobTypeTone = (name) => find(name)[1];
 export const jobTypeIcon = (name) => draw('', find(name)[2]);

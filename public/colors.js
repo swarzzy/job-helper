@@ -1,25 +1,18 @@
-// A lasting colour for each project, as a hue. The style sheet turns the hue into
-// readable light and dark shades, so it never has to match the icon exactly.
+// A lasting colour for each project, by name. The style sheet holds the shades.
 
-const HUES = Array.from({ length: 12 }, (_, i) => 10 + i * 30);
+// The clearest colours come first, and neighbours are easy to tell apart. Each
+// has its hue in OKLab, to compare with icons.
+const COLORS = [['blue', 259], ['green', 160], ['amber', 75], ['violet', 288], ['pink', 356], ['cyan', 220], ['red', 26], ['purple', 318], ['orange', 44], ['teal', 184]];
 const apart = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
 
-// Close to the icon's hue when it has one. Otherwise picked by the project key,
-// preferring hues far from those other projects already use.
-export function pickHue(key, iconHue, used) {
-  if (iconHue !== null) {
-    const near = [...HUES].sort((a, b) => apart(a, iconHue) - apart(b, iconHue));
-    return near.find((h) => apart(h, iconHue) <= 45 && !used.includes(h)) ?? near[0];
-  }
-  let hash = 0;
-  for (const c of key) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
-  const start = hash % HUES.length;
-  const order = [...HUES.slice(start), ...HUES.slice(0, start)];
-  for (const gap of [80, 50, 20]) {
-    const free = order.find((h) => used.every((u) => apart(h, u) >= gap));
-    if (free !== undefined) return free;
-  }
-  return order[0];
+// Close to the icon's hue when it has one, otherwise the next clear one. A colour
+// is used again only when all are taken.
+export function pickColor(iconHue, used) {
+  const times = (name) => used.filter((u) => u === name).length;
+  const least = Math.min(...COLORS.map(([name]) => times(name)));
+  const free = COLORS.filter(([name]) => times(name) === least);
+  const near = iconHue === null ? [] : free.filter(([, hue]) => apart(hue, iconHue) <= 45).sort((a, b) => apart(a[1], iconHue) - apart(b[1], iconHue));
+  return (near[0] ?? free[0])[0];
 }
 
 // The main hue of RGBA pixels, or null when they are mostly black, white or grey.
@@ -56,12 +49,15 @@ async function iconHue(src) {
   return mainHue(ctx.getImageData(0, 0, size, size).data);
 }
 
-// { project key: { hue } }
-let known = {};
-try { known = JSON.parse(localStorage.getItem('project-colors')) ?? {}; } catch { /* start afresh */ }
+const STORED = 'project-color-names';
+let known = {}; // { project key: colour name }
+try {
+  known = JSON.parse(localStorage.getItem(STORED)) ?? {};
+  localStorage.removeItem('project-colors'); // from an earlier version, which kept hues
+} catch { /* start afresh */ }
 
 export const projectOf = (issue) => issue.key.replace(/-\d+$/, '');
-export const projectHue = (issue) => known[projectOf(issue)]?.hue ?? null;
+export const projectColor = (issue) => known[projectOf(issue)] ?? null;
 
 // Gives projects that have no colour yet a lasting one. Call before drawing them.
 // Only these wait for their icon, once; after that the colour is known.
@@ -79,9 +75,9 @@ async function learn(issues) {
   const found = await Promise.all([...fresh].map(async ([key, icon]) => {
     try { return [key, icon ? await iconHue(icon) : null]; } catch { return [key, null]; }
   }));
-  // Coloured icons choose first, so the other projects can keep away from them.
+  // Coloured icons choose first, so the other projects cannot take theirs.
   for (const [key, hue] of found.sort(([, a], [, b]) => (a === null) - (b === null))) {
-    known[key] = { hue: pickHue(key, hue, Object.values(known).map((v) => v.hue)) };
+    known[key] = pickColor(hue, Object.values(known));
   }
-  try { localStorage.setItem('project-colors', JSON.stringify(known)); } catch { /* lasts until the page is closed */ }
+  try { localStorage.setItem(STORED, JSON.stringify(known)); } catch { /* lasts until the page is closed */ }
 }

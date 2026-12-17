@@ -1,6 +1,6 @@
 // Building blocks shared by the parts of the page.
 
-import { projectHue } from '/colors.js';
+import { projectColor } from '/colors.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -66,9 +66,9 @@ export function assigneePhoto({ assignee }) {
 
 export function keyLabel(issue) {
   const el = h('span', { className: 'key', textContent: issue.key });
-  const hue = projectHue(issue);
-  if (hue !== null) el.style.setProperty('--hue', hue);
-  el.classList.toggle('plain', hue === null);
+  const color = projectColor(issue);
+  if (color) el.dataset.color = color;
+  el.classList.toggle('plain', !color);
   return el;
 }
 

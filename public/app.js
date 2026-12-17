@@ -142,15 +142,22 @@ function acceptDrops(section, date) {
   return section;
 }
 
+// The required attributes of an entry: those picked from a list, such as the job
+// type, as icons with the name on hover, and any others as text.
 function attributeSummary(entry) {
-  return data.attributes.filter((a) => a.required && entry.attributes[a.key]).map((a) => {
-    const name = a.options.find((o) => o.value === entry.attributes[a.key])?.name ?? entry.attributes[a.key];
-    const listed = a.type === 'STATIC_LIST';
-    return h('span', { className: 'type', data: { tone: listed ? jobTypeTone(name) : 'gray' } }, listed ? jobTypeIcon(name) : null, h('span', { textContent: name }));
-  });
+  const icons = [], texts = [];
+  for (const a of data.attributes) {
+    const value = a.required && entry.attributes[a.key];
+    if (!value) continue;
+    if (a.type !== 'STATIC_LIST') { texts.push(h('span', { className: 'type', textContent: value })); continue; }
+    const name = a.options.find((o) => o.value === value)?.name ?? value;
+    icons.push(h('span', { className: 'job', title: name, role: 'img', 'aria-label': name }, jobTypeIcon(name)));
+  }
+  return { icons, texts };
 }
 
 function card(entry) {
+  const { icons, texts } = attributeSummary(entry);
   return h('button', {
     className: 'card', title: `${entry.issue.key} ${entry.issue.summary}\n${entry.description}`,
     onclick: () => openEntry({ edit: entry }),
@@ -166,8 +173,8 @@ function card(entry) {
   },
   h('span', { className: 'issue' }, projectIcon(entry.issue), keyLabel(entry.issue), h('b', { textContent: formatDuration(entry.seconds) })),
   h('span', { className: 'title', textContent: entry.issue.summary }),
-  h('span', { className: 'what', textContent: entry.description || 'No description' }),
-  h('span', { className: 'types' }, ...attributeSummary(entry)));
+  h('span', { className: 'work' }, ...icons, h('span', { className: 'what', textContent: entry.description || 'No description' })),
+  h('span', { className: 'types' }, ...texts));
 }
 
 function daySection(date) {
