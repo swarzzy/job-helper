@@ -13,7 +13,7 @@ async function setup(t, { config = SETTINGS, apiOptions, kept = null, fake = cre
   const keptNow = { value: kept };
   const saved = [];
   const app = await createApp({
-    fixedBases: { jira: base, tempo: base }, apiOptions,
+    fixedBases: { jira: base, tempo: base, github: base, calendar: base }, apiOptions,
     store: { load: async () => config, save: async (c) => saved.push(c), loadKept: async () => kept, saveKept: async (k) => { keptNow.value = structuredClone(k); } },
   });
   const url = await app.start(0);

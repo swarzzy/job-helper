@@ -33,6 +33,18 @@ function draw(className, ...paths) {
   return svg;
 }
 
+const DOT = (x, y) => `M${x} ${y - 2.2}a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z`;
+const SIGNS = {
+  tasks: 'M5 4h14v16H5zM9 12l2 2 4-4.5',
+  bell: 'M6 16v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4',
+  branch: `${DOT(6, 5.5)}${DOT(6, 18.5)}${DOT(18, 5.5)}M6 8v8M18 8c0 5-12 3-12 8`,
+  calendar: 'M4 5.5h16V20H4zM4 10h16M8.5 3v4M15.5 3v4',
+  pull: `${DOT(6, 5.5)}${DOT(6, 18.5)}${DOT(18, 18.5)}M6 8v8M18 16V9c0-2-1-3-3-3h-3M14.5 3.5 12 6l2.5 2.5`,
+  merged: `${DOT(6, 5.5)}${DOT(6, 18.5)}${DOT(18, 13)}M6 8v8M6 8c1 3.5 5 5 9.5 5`,
+  issue: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v2',
+};
+export const sign = (name) => draw('', SIGNS[name]);
+
 export const jobTypeTone = (name) => find(name)[1];
 export const jobTypeIcon = (name) => draw('', find(name)[2]);
 

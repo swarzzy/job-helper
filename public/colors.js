@@ -65,7 +65,11 @@ export const projectHue = (issue) => known[projectOf(issue)]?.hue ?? null;
 
 // Gives projects that have no colour yet a lasting one. Call before drawing them.
 // Only these wait for their icon, once; after that the colour is known.
-export async function learnColors(issues) {
+// One call at a time, so that two parts of the page never pick different colours.
+let learning = Promise.resolve();
+export const learnColors = (issues) => (learning = learning.then(() => learn(issues)));
+
+async function learn(issues) {
   const fresh = new Map(); // project key -> its icon
   for (const issue of issues) {
     const key = projectOf(issue);

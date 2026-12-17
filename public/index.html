@@ -14,15 +14,23 @@
 <body>
   <header class="bar">
     <div class="nav">
-      <button id="prev" class="icon" aria-label="Previous week" title="Previous week (←)">‹</button>
-      <button id="next" class="icon" aria-label="Next week" title="Next week (→)">›</button>
-      <button id="this-week">This week</button>
+      <button id="to-week" title="Back to the week (D)" hidden>Week</button>
+      <span class="nav" id="week-nav">
+        <button id="prev" class="icon" aria-label="Previous week" title="Previous week (←)">‹</button>
+        <button id="next" class="icon" aria-label="Next week" title="Next week (→)">›</button>
+        <button id="this-week">This week</button>
+        <label id="pick-day" class="pick" title="Choose a day" hidden>
+          <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16V20H4zM4 10h16M8.5 3v4M15.5 3v4"/></svg>
+          <input id="day" type="date" min="2000-01-01" aria-label="Choose a day" required>
+        </label>
+      </span>
       <h1 id="title"></h1>
     </div>
     <span id="sample" class="sample" hidden>Sample data</span>
     <div class="total" id="total"></div>
     <div class="nav">
-      <button id="reload" title="Reload this week (R)">Reload</button>
+      <button id="to-dashboard" title="Dashboard for today (D)">Dashboard</button>
+      <button id="reload" title="Reload (R)">Reload</button>
       <button id="open-settings">Settings</button>
       <button id="theme" class="icon">
         <svg class="type-icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
@@ -34,6 +42,9 @@
 
   <main>
     <div id="board" class="board"></div>
+    <div id="dashboard" class="dashboard" hidden>
+      <div class="today-column" id="today-column"><div id="today"></div></div>
+    </div>
     <div id="board-busy" class="busy" hidden>
       <div class="busy-box" role="status"></div>
     </div>
@@ -86,12 +97,31 @@
     <div class="busy" hidden><div class="busy-box" role="status"></div></div>
   </dialog>
 
+  <dialog id="connect" class="narrow" aria-labelledby="connect-title">
+    <form method="dialog" novalidate>
+      <h2 id="connect-title"></h2>
+      <label><span id="connect-label"></span> <input id="connect-value" type="password" autocomplete="off"></label>
+      <div id="connect-hint"></div>
+      <p class="message" id="connect-message" role="alert"></p>
+      <footer>
+        <button type="button" id="connect-remove" class="danger">Disconnect</button>
+        <span class="spacer"></span>
+        <button type="button" id="connect-cancel">Cancel</button>
+        <button type="submit" class="primary">Check and save</button>
+      </footer>
+    </form>
+    <div class="busy" hidden><div class="busy-box" role="status"></div></div>
+  </dialog>
+
   <dialog id="settings" aria-labelledby="settings-title">
     <form method="dialog" novalidate>
       <h2 id="settings-title"></h2>
       <section id="display">
         <h3>Display</h3>
         <label class="check"><input id="color-keys" type="checkbox"> <span>Colour task keys by project</span></label>
+        <h3>Dashboard</h3>
+        <div class="service"><span>GitHub</span><span id="github-state"></span><button type="button" id="github-change"></button></div>
+        <div class="service"><span>Google Calendar</span><span id="calendar-state"></span><button type="button" id="calendar-change"></button></div>
         <h3>Connection</h3>
       </section>
       <fieldset id="settings-fields" class="stack">

@@ -1,39 +1,8 @@
 import { parseDuration, formatDuration, addDays, mondayOf, formatDate, today, nextStart } from '/time.js';
-import { learnColors, projectHue, projectOf } from '/colors.js';
+import { learnColors, projectOf } from '/colors.js';
+import { createDashboard } from '/dashboard.js';
+import { $, h, request, spinner, projectIcon, keyLabel, setBusy, isBusy, say } from '/dom.js';
 import { jobTypeIcon, jobTypeTone, dayIcon } from '/icons.js';
-
-const $ = (id) => document.getElementById(id);
-
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith('aria-') || k === 'role') el.setAttribute(k, v);
-    else if (k === 'data') Object.assign(el.dataset, v);
-    else el[k] = v;
-  }
-  el.append(...children.filter((c) => c !== null && c !== undefined));
-  return el;
-}
-
-class RequestError extends Error {
-  constructor(message, { uncertain = false, halfDone = false } = {}) { super(message); Object.assign(this, { uncertain, halfDone }); }
-}
-
-async function request(method, path, body) {
-  let res, data;
-  try {
-    res = await fetch(`/api/${path}`, {
-      method,
-      headers: method === 'GET' ? {} : { 'content-type': 'application/json' },
-      body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
-    });
-    data = await res.json();
-  } catch {
-    throw new RequestError('The local server is not answering. Is it still running in its terminal window?', { uncertain: method !== 'GET' });
-  }
-  if (!res.ok) throw new RequestError(data.error, data);
-  return data;
-}
 
 // Something asked for once, for everyone who turns out to need it. `now` is filled in when it is here.
 function ask(path) {
@@ -43,14 +12,16 @@ function ask(path) {
   return asked;
 }
 
-const spinner = (text) => [h('div', { className: 'spinner' }), h('div', { textContent: text })];
-
 // ---------------------------------------------------------------- Week
 
 let status = null;
 let week = mondayOf(today());
 let data = null; // what is on screen: { user, attributes, required, entries }
 let loading = false;
+let loadedAt = 0;
+let view = 'week'; // or 'dashboard', which shows one day out of the same week
+let day = today(); // the day on the dashboard
+const STALE_MS = 10 * 60 * 1000;
 
 const weekDays = (monday) => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 const weekName = (monday) => {
@@ -63,9 +34,16 @@ const onDay = (date) => (data?.entries ?? []).filter((e) => e.date === date).sor
 
 function setLoading(on) {
   loading = on;
-  for (const id of ['prev', 'next', 'this-week', 'reload', 'new', 'open-settings']) $(id).disabled = on;
-  $('board').inert = on;
-  if (!on && !data) for (const id of ['new']) $(id).disabled = true;
+  for (const id of ['prev', 'next', 'this-week', 'reload', 'open-settings', 'to-week', 'to-dashboard']) $(id).disabled = on;
+  allowEntries(!on && !!data);
+  if (!on) queueMicrotask(followAddress); // it may have changed meanwhile
+}
+
+// Whether entries can be opened and added. They cannot while the week is covered.
+function allowEntries(on) {
+  $('board').inert = $('today').inert = !on;
+  $('new').disabled = !on;
+  dashboard.allowLogging(on);
 }
 
 // Loads a week and swaps it in all at once. Until then the old one stays, covered.
@@ -73,27 +51,26 @@ async function loadWeek(monday) {
   if (loading) return;
   setLoading(true);
   const box = $('board-busy').firstElementChild;
-  box.replaceChildren(...spinner(`Loading ${weekName(monday)}`));
+  box.replaceChildren(...spinner(view === 'dashboard' ? `Loading ${formatDate(day, { weekday: 'short', day: 'numeric', month: 'short' })}` : `Loading ${weekName(monday)}`));
   $('board-busy').hidden = false;
   try {
     const loaded = await request('GET', `week?from=${monday}&to=${addDays(monday, 6)}`);
     await fonts; // so text never changes shape once it is shown
     await learnColors(loaded.entries.map((e) => e.issue));
     data = loaded;
+    loadedAt = Date.now();
     week = monday;
-    renderWeek();
+    render();
     $('board-busy').hidden = true;
     setLoading(false);
     prepare();
   } catch (e) {
     setLoading(false);
-    $('board').inert = true;
-    $('new').disabled = true;
+    allowEntries(false);
     const retry = h('button', { className: 'primary', textContent: 'Try again', onclick: () => loadWeek(monday) });
-    const back = data && h('button', { textContent: `Back to ${weekName(week)}`, onclick: () => {
+    const back = data && (view === 'week' || hasDay()) && h('button', { textContent: view === 'week' ? `Back to ${weekName(week)}` : 'Keep the old one', onclick: () => {
       $('board-busy').hidden = true;
-      $('board').inert = false;
-      $('new').disabled = false;
+      allowEntries(true);
     } });
     box.replaceChildren(h('div', { textContent: e.message, role: 'alert' }), h('div', { className: 'choices' }, ...[back, retry].filter(Boolean)));
     retry.focus();
@@ -125,19 +102,17 @@ async function moveToDay(entry, date) {
   try {
     const moved = await request('PATCH', `entries/${entry.id}`, { date, start: nextStart(onDay(date)) });
     data.entries = [...data.entries.filter((e) => e.id !== entry.id), moved];
-    renderWeek();
+    render();
     $('board-busy').hidden = true;
     setLoading(false);
     $('board').querySelector(`[data-id="${moved.id}"]`)?.focus({ preventScroll: true });
   } catch (e) {
     setLoading(false);
-    $('board').inert = true;
-    $('new').disabled = true;
+    allowEntries(false);
     const button = h('button', { className: 'primary', textContent: e.uncertain ? 'Reload the week' : 'OK', onclick: () => {
       if (e.uncertain) return loadWeek(week);
       $('board-busy').hidden = true;
-      $('board').inert = false;
-      $('new').disabled = false;
+      allowEntries(true);
     } });
     const text = e.uncertain ? `${e.message} The entry may have moved anyway.` : `The entry was not moved. ${e.message}`;
     box.replaceChildren(h('div', { textContent: text, role: 'alert' }), h('div', { className: 'choices' }, button));
@@ -175,29 +150,6 @@ function attributeSummary(entry) {
   });
 }
 
-// The project's icon from Jira, or the first letter of its key. The icon may
-// arrive later; its box has a fixed size, so nothing moves when it does.
-const missingIcons = new Set();
-function projectIcon(issue) {
-  const letter = () => h('span', { className: 'project letter', textContent: issue.key[0], title: issue.project ?? '', 'aria-hidden': 'true' });
-  if (!issue.icon || missingIcons.has(issue.icon)) return letter();
-  const img = h('img', { className: 'project', alt: '', title: issue.project, src: issue.icon });
-  if (!img.complete) {
-    img.classList.add('coming');
-    img.onload = () => img.classList.remove('coming');
-  }
-  img.onerror = () => { missingIcons.add(issue.icon); img.replaceWith(letter()); };
-  return img;
-}
-
-function keyLabel(issue) {
-  const el = h('span', { className: 'key', textContent: issue.key });
-  const hue = projectHue(issue);
-  if (hue !== null) el.style.setProperty('--hue', hue);
-  el.classList.toggle('plain', hue === null);
-  return el;
-}
-
 function card(entry) {
   return h('button', {
     className: 'card', title: `${entry.issue.key} ${entry.issue.summary}\n${entry.description}`,
@@ -218,45 +170,93 @@ function card(entry) {
   h('span', { className: 'types' }, ...attributeSummary(entry)));
 }
 
-function renderWeek() {
-  $('title').textContent = weekName(week);
+function daySection(date) {
+  const entries = onDay(date);
+  const logged = sum(entries);
+  const required = data.required?.[date] ?? 0;
+  const state = !logged ? 'none' : logged >= required ? 'done' : 'part';
+  const fill = h('i');
+  fill.style.width = `${required ? Math.min(100, (logged / required) * 100) : 0}%`;
+  return acceptDrops(h('section', { className: `day${required && state === 'done' ? ' done' : ''}${date > addDays(mondayOf(date), 4) ? ' weekend' : ''}${date === today() ? ' today' : ''}`, 'aria-label': formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) },
+  h('div', { className: 'band' },
+    h('div', { className: 'day-head' },
+      dayIcon(state),
+      h('h3', { textContent: formatDate(date, { weekday: 'short', day: 'numeric' }) }),
+      h('span', {}, h('b', { textContent: formatDuration(logged) }), required ? ` of ${formatDuration(required)}` : '')),
+    h('div', { className: 'meter' }, fill)),
+  h('button', { className: 'add', textContent: '+ Log time', onclick: () => openEntry({ date }) }),
+  ...entries.map(card)), date);
+}
+
+// Whether the week that is loaded has the day on the dashboard.
+const hasDay = () => !!data && week === mondayOf(day);
+
+// The header works the same in both views, only in steps of a week or a day.
+function renderHeader() {
+  const on = view === 'dashboard';
+  const unit = on ? 'day' : 'week';
+  $('title').textContent = on ? formatDate(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : weekName(week);
+  $('this-week').textContent = on ? 'Today' : 'This week';
+  for (const [id, text, key] of [['prev', 'Previous', '←'], ['next', 'Next', '→']]) {
+    $(id).setAttribute('aria-label', `${text} ${unit}`);
+    $(id).title = `${text} ${unit} (${key})`;
+  }
+  $('new').title = on && day !== today() ? 'Log time for this day (N)' : 'Log time for today (N)';
+  $('to-dashboard').hidden = $('board').hidden = on;
+  $('to-week').hidden = $('pick-day').hidden = $('dashboard').hidden = !on;
+  $('day').value = day;
+}
+const renderDay = () => { if (hasDay()) $('today').replaceChildren(daySection(day)); };
+
+// Draws what came from Tempo in both views, so that switching takes no time.
+function render() {
+  renderHeader();
   const days = weekDays(week);
-  $('board').replaceChildren(...days.map((date, i) => {
-    const entries = onDay(date);
-    const logged = sum(entries);
-    const required = data.required?.[date] ?? 0;
-    const state = !logged ? 'none' : logged >= required ? 'done' : 'part';
-    const fill = h('i');
-    fill.style.width = `${required ? Math.min(100, (logged / required) * 100) : 0}%`;
-    return acceptDrops(h('section', { className: `day${required && state === 'done' ? ' done' : ''}${i > 4 ? ' weekend' : ''}${date === today() ? ' today' : ''}`, 'aria-label': formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) },
-      h('div', { className: 'band' },
-        h('div', { className: 'day-head' },
-          dayIcon(state),
-          h('h3', { textContent: formatDate(date, { weekday: 'short', day: 'numeric' }) }),
-          h('span', {}, h('b', { textContent: formatDuration(logged) }), required ? ` of ${formatDuration(required)}` : '')),
-        h('div', { className: 'meter' }, fill)),
-      h('button', { className: 'add', textContent: '+ Log time', onclick: () => openEntry({ date }) }),
-      ...entries.map(card)), date);
-  }));
+  $('board').replaceChildren(...days.map(daySection));
+  renderDay();
+  dashboard.draw();
   const required = data.required ? days.reduce((n, d) => n + (data.required[d] ?? 0), 0) : 0;
   $('total').replaceChildren(h('strong', { textContent: formatDuration(sum(data.entries)) }), required ? ` of ${formatDuration(required)}` : '');
 }
 
-// ---------------------------------------------------------------- Dialog helpers
+// ---------------------------------------------------------------- Dashboard
 
-function setBusy(dialog, text) {
-  const busy = dialog.querySelector(':scope > .busy');
-  busy.hidden = !text;
-  dialog.closedBy = text ? 'none' : 'closerequest';
-  dialog.querySelector('form').inert = !!text;
-  if (text) busy.firstElementChild.replaceChildren(...spinner(text));
-}
-const isBusy = (dialog) => !dialog.querySelector(':scope > .busy').hidden;
+const dashboard = createDashboard({
+  ready: () => fonts,
+  services: () => status,
+  logged: (issue) => (hasDay() ? sum(onDay(day).filter((e) => e.issueId === issue.id)) : 0),
+  logTime: (preset) => openEntry({ preset, date: day }),
+  changed: async () => { status = await request('GET', 'status'); },
+});
 
-function say(id, text, ok = false) {
-  $(id).textContent = text;
-  $(id).classList.toggle('ok', ok);
+// The address decides what is open, so reloading and Back work as expected:
+// nothing for the week, #dashboard for today, #dashboard/2026-12-31 for another day.
+function followAddress() {
+  if (loading || !status?.configured) return;
+  const [, name, date] = /^#(dashboard)(?:\/(\d{4}-\d\d-\d\d))?$/.exec(location.hash) ?? [];
+  const wanted = name ?? 'week';
+  const wantedDay = date && !Number.isNaN(Date.parse(date)) ? date : today();
+  if (wanted === view && (view === 'week' || wantedDay === day)) return;
+  view = wanted;
+  day = wantedDay;
+  const on = view === 'dashboard';
+  (on ? $('today-column') : $('board').parentElement).append($('board-busy')); // it covers what comes from Tempo
+  renderHeader();
+  if (!on) return;
+  renderDay();
+  loadDashboard(!hasDay() || !$('board-busy').hidden || Date.now() - loadedAt > STALE_MS);
 }
+
+// Replaces the address, so that Back leaves the dashboard instead of going through days.
+function goToDay(date) { location.replace(date === today() ? '#dashboard' : `#dashboard/${date}`); }
+
+function loadDashboard(withEntries = true) {
+  dashboard.load(day);
+  if (withEntries) loadWeek(mondayOf(day));
+}
+
+// Nothing is going on that a reload could disturb.
+const idle = () => !document.hidden && !loading && !document.querySelector('dialog[open]');
 
 // Esc must not close a dialog in the middle of saving. Chrome lets a second Esc
 // past a 'cancel' handler, so closedBy does the work; the key handler covers
@@ -286,8 +286,9 @@ let unsure = false; // a save may or may not have gone through
 let searchRun = 0;
 let searchTimer = 0;
 
-function openEntry({ date = today(), edit = null, copy = null }) {
-  const from = edit ?? copy;
+// `preset` holds what is known about a new entry: { issue, seconds, description }.
+function openEntry({ date = today(), edit = null, copy = null, preset = null }) {
+  const from = edit ?? copy ?? preset;
   form = { edit, issue: from?.issue ?? null, tab: 'recent' };
   $('entry-title').textContent = edit ? 'Edit time' : 'Log time';
   $('save').disabled = false;
@@ -295,7 +296,7 @@ function openEntry({ date = today(), edit = null, copy = null }) {
   $('save-another').hidden = !!edit;
   confirmDelete(false);
   $('date').value = from?.date ?? date;
-  $('duration').value = from ? formatDuration(from.seconds) : '';
+  $('duration').value = from?.seconds ? formatDuration(from.seconds) : '';
   $('description').value = from?.description ?? '';
   renderAttributes(from?.attributes ?? {});
   renderHint();
@@ -459,11 +460,11 @@ async function save(another) {
   if (visible) data.entries.push(result);
   // Also when the lists are still on their way: they may have been read before this was saved.
   lists?.promise.then((l) => { l.recent = [result.issue, ...l.recent.filter((i) => i.id !== result.issue.id)]; }, () => {});
-  renderWeek();
+  render();
 
   if (!another) {
     $('entry').close();
-    if (!visible) loadWeek(mondayOf(result.date));
+    if (!visible && view === 'week') loadWeek(mondayOf(result.date));
     return;
   }
   $('duration').value = '';
@@ -485,7 +486,7 @@ async function remove() {
   confirmDelete(false);
   if (failed) return;
   data.entries = data.entries.filter((e) => e.id !== edit.id);
-  renderWeek();
+  render();
   $('entry').close();
 }
 
@@ -555,6 +556,11 @@ $('color-keys').onchange = (e) => {
 function openSettings() {
   $('settings-title').textContent = status.configured ? 'Settings' : 'Connect to Jira and Tempo';
   $('display').hidden = !status.configured;
+  for (const service of ['github', 'calendar']) {
+    $(`${service}-state`).textContent = status[service] ? 'Connected' : 'Not connected';
+    $(`${service}-change`).textContent = status[service] ? 'Change' : 'Connect';
+    $(`${service}-change`).onclick = () => { $('settings').close(); dashboard.connect(service); };
+  }
   $('jira-url').value = status.jiraUrl.replace('https://', '');
   $('email').value = status.email;
   $('region').value = status.region;
@@ -587,7 +593,8 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
     prepared.clear();
     projects.clear(); // it may be another Jira
     project = '';
-    loadWeek(week);
+    if (view === 'dashboard') loadDashboard();
+    else loadWeek(week);
   } catch (err) {
     setBusy($('settings'), '');
     if (!status.configured) $('settings').closedBy = 'none';
@@ -597,28 +604,43 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
 
 // ---------------------------------------------------------------- Start
 
-$('prev').onclick = () => loadWeek(addDays(week, -7));
-$('next').onclick = () => loadWeek(addDays(week, 7));
-$('this-week').onclick = () => loadWeek(mondayOf(today()));
-$('reload').onclick = () => { lists = null; loadWeek(week); };
-// Back after a while: have fresh lists ready again.
+const step = (n) => (view === 'dashboard' ? goToDay(addDays(day, n)) : loadWeek(addDays(week, n * 7)));
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('this-week').onclick = () => (view === 'dashboard' ? goToDay(today()) : loadWeek(mondayOf(today())));
+$('day').onclick = () => { try { $('day').showPicker(); } catch { /* it can still be typed */ } };
+$('day').onchange = () => { if ($('day').validity.valid) goToDay($('day').value); };
+$('reload').onclick = () => { lists = null; if (view === 'dashboard') loadDashboard(); else loadWeek(week); };
+$('to-dashboard').onclick = () => { location.hash = 'dashboard'; };
+$('to-week').onclick = () => { location.hash = ''; };
+window.addEventListener('hashchange', followAddress);
+// Back after a while: have fresh lists ready again. The dashboard is about now, so it loads anew.
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && data && !loading && !document.querySelector('dialog[open]')) prepare();
+  if (!idle() || !data) return;
+  if (view === 'dashboard' && day === today() && Date.now() - loadedAt > STALE_MS) loadDashboard();
+  else prepare();
 });
-$('new').onclick = () => openEntry({});
+setInterval(() => {
+  if (view !== 'dashboard' || !idle()) return;
+  followAddress(); // without a date it means today, which may have changed at midnight
+  dashboard.tick();
+}, 30000);
+$('new').onclick = () => openEntry({ date: view === 'dashboard' ? day : today() });
 
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey || loading) return;
-  const button = { ArrowLeft: 'prev', ArrowRight: 'next', n: 'new', r: 'reload' }[e.key];
-  if (button) { e.preventDefault(); $(button).click(); }
+  if (document.querySelector('dialog[open]') || e.target === $('day') || e.ctrlKey || e.altKey || e.metaKey || loading) return;
+  const button = { ArrowLeft: 'prev', ArrowRight: 'next', n: 'new', r: 'reload', d: view === 'week' ? 'to-dashboard' : 'to-week' }[e.key];
+  if (button && !$(button).closest('[hidden]')) { e.preventDefault(); $(button).click(); }
 });
 
 try {
   $('title').textContent = weekName(week);
   status = await request('GET', 'status');
   $('sample').hidden = !status.sample;
-  if (status.configured) loadWeek(week);
-  else { setLoading(false); openSettings(); }
+  if (status.configured) {
+    followAddress();
+    if (view === 'week') loadWeek(week);
+  } else { setLoading(false); openSettings(); }
 } catch (e) {
   $('board-busy').hidden = false;
   $('board-busy').firstElementChild.replaceChildren(h('div', { textContent: e.message, role: 'alert' }),

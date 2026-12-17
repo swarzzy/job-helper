@@ -38,6 +38,16 @@ npm run fake
 - Drag an entry to another day to move it. For a day in another week, click the entry and change its date.
 - Task keys are coloured by project. You can turn this off in **Settings**.
 
+**The dashboard**
+
+Click **Dashboard** to see a whole day on one page. It opens on today; use the arrows or the calendar button for another day.
+- **Jira tasks**: what you opened or changed, with the time already logged or a **+ Log** button.
+- **Notifications**: what others did that day: mentions, comments, assignments and status changes. Today includes yesterday. It is close to Jira's bell, but not the same list.
+- **GitHub** and **Calendar**: optional. See [Connect GitHub and Google Calendar](#connect-github-and-google-calendar).
+- The time entries of that day, as in the week.
+
+**+ Log** opens the entry window with what is known already filled in.
+
 **Logging time**
 - Time spent can be written as `1h 30m`, `45m` or `1.5h`.
 - The start time is set for you: it follows the last entry of that day.
@@ -51,20 +61,32 @@ npm run fake
 
 | Key | Action |
 |---|---|
-| `N` | Log time for today |
-| `←` `→` | Previous or next week |
+| `N` | Log time for today, or for the day on the dashboard |
+| `←` `→` | Previous or next week, or day on the dashboard |
+| `D` | Switch between the week and the dashboard |
 | `R` | Reload |
 | `↑` `↓` | Move through the list of work items |
 | `Ctrl+Enter` | Save |
 | `Esc` | Close the window |
 
+## Connect GitHub and Google Calendar
+
+Both are optional. Connect them from their cards or in **Settings**.
+
+| | What to paste | Where to find it |
+|---|---|---|
+| GitHub | A personal access token | [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens). Give it read-only access to pull requests, issues and contents of your work repositories. Your company may have to approve it |
+| Google Calendar | The secret address in iCal format | In Google Calendar on the web, the settings of your calendar, under **Integrate calendar**. If it is missing, your company has turned it off |
+
+Google may take a while to show changed events at this address.
+
 ## Your tokens
 
-They are stored **as plain text** in `config.json` in this folder. That file is ignored by git; do not share it. The tokens are sent only to Jira and Tempo, and never back to the page. The server accepts connections only from this computer.
+They are stored **as plain text** in `config.json` in this folder, and so is the calendar address, which lets anyone who has it read your calendar. That file is ignored by git; do not share it. Each is sent only to the service it belongs to, and never back to the page. The server accepts connections only from this computer.
 
 Titles of tasks you have seen are kept in `cache.json`, so weeks open faster. It is ignored by git too, holds no tokens, and is safe to delete.
 
-To disconnect, stop the app, delete `config.json` and `cache.json`, and revoke both tokens where you created them.
+To disconnect, stop the app, delete `config.json` and `cache.json`, and revoke the tokens where you created them. The calendar address can be reset in Google Calendar.
 
 ## Good to know
 

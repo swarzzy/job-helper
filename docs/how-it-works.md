@@ -4,9 +4,11 @@
 browser page  ->  local server (127.0.0.1)  ->  Tempo API v4
  public/           server.js, lib/app.js        Jira Cloud API v3
                    lib/api.js
+                   lib/github.js               GitHub GraphQL API      (optional)
+                   lib/calendar.js             Google Calendar file    (optional)
 ```
 
-The page never calls Tempo or Jira itself, because that would put the tokens in the browser. The local server holds them and offers the page a small JSON API.
+The page never calls any of them itself, because that would put the tokens in the browser. The local server holds them and offers the page a small JSON API.
 
 ## Files
 
@@ -15,13 +17,18 @@ The page never calls Tempo or Jira itself, because that would put the tokens in 
 | `server.js` | Starts the app, in real or sample mode. Reads and writes `config.json` and `cache.json` |
 | `lib/app.js` | Web server: page files, routes, input checks |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
-| `public/app.js` | The page: week, entry window, settings |
+| `lib/github.js` | Pull requests and issues the user worked on |
+| `lib/calendar.js` | Reads a calendar file, including repeating events and time zones |
+| `public/app.js` | The page: week, entry window, settings, switching views |
+| `public/dashboard.js` | The four cards of the dashboard, and connecting GitHub and the calendar |
+| `public/dom.js` | Building blocks both use |
 | `public/time.js` | Durations, dates and weeks |
 | `public/colors.js` | Picks a lasting colour for each project |
 | `public/icons.js` | Icons and colours for job types, icons for day progress |
 | `public/theme.js` | Light and dark. Loaded first, so the page never flashes |
 | `fake/fake-api.js` | Imitation of Tempo and Jira for sample mode and tests |
-| `test/app.test.js` | Tests |
+| `fake/fake-services.js` | Imitation of GitHub and Google Calendar, and other people's activity in Jira |
+| `test/*.test.js` | Tests |
 
 There is no build step and no package to install.
 
@@ -43,6 +50,10 @@ These are deliberate; keep them when changing things.
 | `GET /api/titles?from&to` | `{}`, after learning the titles of that period |
 | `GET /api/suggestions?from&to` | The Recent and Assigned lists |
 | `GET /api/interacted?date` | Issues opened or changed that day |
+| `GET /api/notifications?from&to` | What others did on those days |
+| `GET /api/github?date` | Pull requests and issues the user worked on that day |
+| `GET /api/calendar?date` | Events of that day |
+| `POST /api/connect` | Checks and saves the GitHub token or calendar address. An empty value disconnects |
 | `GET /api/search?q&project` | Issues by key or title |
 | `GET /icon/:id` | A project icon |
 | `POST /api/entries` | The new entry |
@@ -83,6 +94,25 @@ Early loading never changes what is on screen. If it fails, nothing is shown, an
 
 `cache.json` belongs to one Jira address and email, and is ignored for any other. It holds no tokens and is safe to delete.
 
+## Dashboard
+
+The address `#dashboard` opens today and `#dashboard/2026-12-31` another day, so reloading and the Back button work. Moving between days replaces the address, so Back leaves the dashboard. The column with the day's entries is drawn from the week, which is loaded only if the day is in another one. For days to come, only the calendar is asked. The four cards load on their own, each behind its own cover and with its own errors. They have a fixed size and scroll inside.
+
+**Notifications.** Jira has no official way to read the list behind its bell, so `notifications` in `lib/api.js` builds a similar one. Today also covers yesterday, for what came in after work; other days stand alone:
+
+| Shown | When |
+|---|---|
+| Mentioned you | Someone's comment mentions you, on any issue |
+| Commented | On issues assigned to you, reported by you or watched by you |
+| Assigned this to you | Someone else assigned it |
+| Moved it to a status | On the same issues as comments |
+
+Your own actions are left out. A Jira search returns only the latest 20 comments and 40 changes of an issue. If those do not reach back far enough, older comments are asked for page by page, and status and assignee changes with a request that skips all others. "New" means later than the newest one at the previous visit, which is remembered in the browser.
+
+**GitHub.** It takes a separate GraphQL request for each kind of action: opened, merged or closed, reviewed, pushed and commented. One broad search with all details took 25 seconds for a day two weeks ago; these take about 3 for any day. Every search needs `is:pr` or `is:issue`, or GitHub finds nothing without saying why. Pushes count only on your own pull requests. The Jira task comes from a key in the title or branch name.
+
+**Calendar.** The secret iCal address gives the whole calendar as a file, so the server works out the day itself: repeats, moved and cancelled occurrences, time zones and clock changes. Declined events are left out. Rules that repeat within a day are not supported, because Google does not create them.
+
 ## Project colours
 
 Each project gets one of 12 hues. If its icon has a clear colour, the nearest hue is used. Black, grey and missing icons get a hue derived from the project key, kept away from hues already taken. A project seen for the first time waits for its icon, so its colour never changes on screen; this happens once. The style sheet turns the hue into readable light and dark shades.
@@ -94,12 +124,14 @@ The choice is stored in the browser, along with the theme and the on/off setting
 - The server listens on `127.0.0.1` only.
 - The `Host` and `Origin` headers are checked and changes must be sent as JSON, so other websites cannot use the server through your browser.
 - The content security policy allows only the app's own files, with images also allowed inside the data. This rules out inline scripts and styles, and fonts or scripts from other sites.
+- The calendar address must be one of `calendar.google.com`, so the server cannot be pointed anywhere else.
+- Links in events are used only if they are `https`.
 - Redirects are refused on API calls, so a token is never passed to another address.
 - Only plain file names inside `public/` are served.
 
 ## Sample mode
 
-`npm run fake` starts an imitation of both APIs that rejects the same mistakes the real ones do. It never reads or writes `config.json` or `cache.json`, and everything is forgotten when it stops.
+`npm run fake` starts an imitation of all four services that rejects the same mistakes the real ones do. It never reads or writes `config.json` or `cache.json`, and everything is forgotten when it stops.
 
 Put a word in the description to see how the page reacts:
 

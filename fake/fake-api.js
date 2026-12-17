@@ -7,6 +7,7 @@
 //   "slow" -> the request takes 8 seconds
 
 import http from 'node:http';
+import { calendarFile, FAKE_CALENDAR, FAKE_GITHUB_TOKEN, githubAnswer, jiraActivity } from './fake-services.js';
 
 export const FAKE_JIRA_TOKEN = 'fake-jira';
 export const FAKE_TEMPO_TOKEN = 'fake-tempo';
@@ -43,7 +44,8 @@ const UPDATE = {
 };
 
 export function createFakeApi({ delayMs = 0, seed = true } = {}) {
-  const state = { delayMs, failNext: null, log: [], worklogs: new Map(), nextId: 5000, views: [], changes: [] }; // views and changes: [issue id, date]
+  const state = { delayMs, failNext: null, log: [], worklogs: new Map(), nextId: 5000, views: [], changes: [], // views and changes: [issue id, date]
+    github: githubAnswer, calendar: calendarFile, activity: seed ? jiraActivity(ME) : {} };
   if (seed) {
     const day = localToday();
     state.views.push([1005, day], [1002, day], [1003, addDays(day, -1)]);
@@ -118,7 +120,22 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
     fields: { summary, status: { name: status }, project: project(key.split('-')[0]) },
   });
 
+  // The latest 20 comments and 40 changes, as in Jira.
+  const withActivity = (row) => {
+    const issue = issueView(row);
+    const { comments = [], histories = [] } = state.activity[row[0]] ?? {};
+    Object.assign(issue.fields, {
+      assignee: row[4] ? { accountId: ME } : null, reporter: null, watches: { isWatching: false },
+      comment: { comments: comments.slice(-20), total: comments.length, maxResults: 20 },
+    });
+    issue.changelog = { histories: histories.slice(-40).reverse(), total: histories.length, maxResults: 40 };
+    return issue;
+  };
+
   function searchJql(jql) {
+    if (jql.includes('watcher = currentUser()')) {
+      return ISSUES.filter((r) => r[4] || JSON.stringify(state.activity[r[0]] ?? '').includes(ME)).map(withActivity);
+    }
     let rows = ISSUES;
     if (/assignee = currentUser\(\)/.test(jql)) rows = rows.filter((r) => r[4]);
     const viewed = jql.match(/lastViewed >= "([\d-]+)" AND lastViewed < "([\d-]+)"/);
@@ -193,6 +210,13 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
       }
     }
 
+    if (method === 'POST' && p === '/graphql') {
+      return headers.authorization === `Bearer ${FAKE_GITHUB_TOKEN}` ? [200, state.github(body)] : [401, { message: 'Bad credentials' }];
+    }
+    if (method === 'GET' && p.startsWith('/calendar/')) {
+      return p === new URL(FAKE_CALENDAR).pathname ? [200, state.calendar(), 'text/calendar'] : [404, 'Not found', 'text/html'];
+    }
+
     if (p.startsWith('/rest/api/3/')) {
       const expected = `Basic ${Buffer.from(`${FAKE_EMAIL}:${FAKE_JIRA_TOKEN}`).toString('base64')}`;
       if (headers.authorization !== expected) return [401, 'Client must be authenticated to access this resource.', 'text/plain'];
@@ -203,6 +227,16 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
         // INFRA is black, like many real ones.
         if (p.endsWith('/INFRA')) return [200, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#111"/><path d="M12 16h24M12 24h24M12 32h24" stroke="#fff" stroke-width="4"/></svg>', 'image/svg+xml'];
         return [200, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#d9622b"/><path d="M12 18h24l-3 16H15zM18 18a6 6 0 0 1 12 0" fill="none" stroke="#fff" stroke-width="3"/></svg>', 'image/svg+xml'];
+      }
+      const commented = p.match(/^\/rest\/api\/3\/issue\/(\d+)\/comment$/);
+      if (method === 'GET' && commented) {
+        const { comments = [] } = state.activity[commented[1]] ?? {};
+        const from = Number(q.get('startAt'));
+        return [200, { comments: [...comments].reverse().slice(from, from + Number(q.get('maxResults'))), total: comments.length }];
+      }
+      if (method === 'POST' && p === '/rest/api/3/changelog/bulkfetch') {
+        return [200, { issueChangeLogs: body.issueIdsOrKeys.map((id) => ({ issueId: id, changeHistories: (state.activity[id]?.histories ?? [])
+          .map((x) => ({ ...x, created: Date.parse(x.created), items: x.items.filter((i) => body.fieldIds.includes(i.field)) })).filter((x) => x.items.length) })) }];
       }
       if (method === 'POST' && p === '/rest/api/3/issue/bulkfetch') {
         const wanted = body.issueIdsOrKeys.map((x) => String(x).toUpperCase());
