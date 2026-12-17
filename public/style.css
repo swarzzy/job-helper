@@ -113,6 +113,9 @@ main { position: relative; flex: 1; display: flex; overflow-x: auto; }
   display: block; width: 100%; min-height: 0; padding: 10px 11px 11px; margin-bottom: 8px;
   text-align: left; white-space: normal; border-radius: 10px;
 }
+.card.dragged { opacity: .4; }
+.card .project { pointer-events: none; } /* or the icon would be dragged instead of the card */
+.day.drop { outline: 2px solid var(--focus); outline-offset: 1px; background: color-mix(in srgb, var(--focus) 8%, var(--page)); }
 .card .issue { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
 .card .key {
   min-width: 0; padding: 1px 6px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.5 var(--mono); letter-spacing: -.01em;

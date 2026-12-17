@@ -98,6 +98,22 @@ test('editing keeps hidden attributes and a custom billable amount', async (t) =
   assert.ok(stored().attributes.some((a) => a.key === '_Hidden_' && a.value === 'keep me'));
 });
 
+test('moving to another day changes nothing else, even what the page has not seen', async (t) => {
+  const { call, fake } = await setup(t);
+  const { body: made } = await call('POST', 'entries', ENTRY);
+  const row = fake.state.worklogs.get(made.id);
+  row.description = ''; // changed elsewhere since the page loaded
+  row.billableSeconds = 60;
+  const before = structuredClone(row);
+  const { status, body } = await call('PATCH', `entries/${made.id}`, { date: '2026-03-05', start: '10:15' });
+  assert.equal(status, 200);
+  assert.deepEqual([body.id, body.date, body.start, body.seconds], [made.id, '2026-03-05', '10:15', made.seconds]);
+  const { updatedAt, ...after } = fake.state.worklogs.get(made.id);
+  const { updatedAt: _, ...kept } = before;
+  assert.deepEqual(after, { ...kept, startDate: '2026-03-05', startTime: '10:15:00' });
+  assert.equal((await call('PATCH', `entries/${made.id}`, { date: 'soon', start: '10:15' })).status, 400);
+});
+
 test('changing the work item moves the entry and keeps the rest', async (t) => {
   const { call, fake } = await setup(t);
   const { body } = await call('POST', 'entries', ENTRY);

@@ -45,11 +45,12 @@ These are deliberate; keep them when changing things.
 | `GET /api/search?q&project` | Issues by key or title |
 | `POST /api/entries` | The new entry |
 | `PUT /api/entries/:id` | The changed entry. It has a new id if it was moved |
+| `PATCH /api/entries/:id` | The entry, moved to another day. Takes only `date` and `start` |
 | `DELETE /api/entries/:id` | `{}` |
 
 ## Tempo
 
-- **An update replaces the whole worklog.** `update` reads the stored one first, then sends back what the form does not show: optional attributes and a custom billable amount.
+- **An update replaces the whole worklog.** `update` reads the stored one first, then sends back what the form does not show: optional attributes and a custom billable amount. Dragging an entry to another day sends only the new day, so edits made elsewhere since the page loaded are kept.
 - **A worklog cannot change its issue.** Moving an entry adds it to the new issue, then deletes the original. The original goes last, so a failure can never lose time. If the delete fails, the new entry is removed again. If that fails too, the page says the time may be logged twice and blocks saving again.
 - **A write without a clear answer may still have worked.** After a timeout or a server error the page says so, and reloads the week when the window is closed.
 - **Tempo stores a start time, but the form does not show one.** New entries follow the last one of the day. They start at 08:00 if the day is empty or is not in the week on screen. Edits keep theirs.

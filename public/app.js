@@ -91,6 +91,58 @@ async function loadWeek(monday) {
   }
 }
 
+// Moves an entry to another day, with the week covered until Tempo has answered.
+async function moveToDay(entry, date) {
+  if (loading) return;
+  setLoading(true);
+  const box = $('board-busy').firstElementChild;
+  box.replaceChildren(...spinner(`Moving ${entry.issue.key} to ${formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}`));
+  $('board-busy').hidden = false;
+  try {
+    const moved = await request('PATCH', `entries/${entry.id}`, { date, start: nextStart(onDay(date)) });
+    data.entries = [...data.entries.filter((e) => e.id !== entry.id), moved];
+    renderWeek();
+    $('board-busy').hidden = true;
+    setLoading(false);
+    $('board').querySelector(`[data-id="${moved.id}"]`)?.focus({ preventScroll: true });
+  } catch (e) {
+    setLoading(false);
+    $('board').inert = true;
+    $('new').disabled = true;
+    const button = h('button', { className: 'primary', textContent: e.uncertain ? 'Reload the week' : 'OK', onclick: () => {
+      if (e.uncertain) return loadWeek(week);
+      $('board-busy').hidden = true;
+      $('board').inert = false;
+      $('new').disabled = false;
+    } });
+    const text = e.uncertain ? `${e.message} The entry may have moved anyway.` : `The entry was not moved. ${e.message}`;
+    box.replaceChildren(h('div', { textContent: text, role: 'alert' }), h('div', { className: 'choices' }, button));
+    button.focus();
+  }
+}
+
+let dragged = null; // the entry being dragged
+
+// Lets entries from other days be dropped on this one.
+function acceptDrops(section, date) {
+  const fits = () => dragged && dragged.date !== date;
+  // On entry too, or a quick flick that ends right there would be ignored.
+  section.ondragenter = section.ondragover = (e) => {
+    if (!fits()) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    section.classList.add('drop');
+  };
+  section.ondragleave = (e) => { if (!section.contains(e.relatedTarget)) section.classList.remove('drop'); };
+  section.ondrop = (e) => {
+    section.classList.remove('drop');
+    if (!fits()) return;
+    e.preventDefault();
+    moveToDay(dragged, date);
+  };
+  return section;
+}
+
 function attributeSummary(entry) {
   return data.attributes.filter((a) => a.required && entry.attributes[a.key]).map((a) => {
     const name = a.options.find((o) => o.value === entry.attributes[a.key])?.name ?? entry.attributes[a.key];
@@ -117,6 +169,15 @@ function card(entry) {
   return h('button', {
     className: 'card', title: `${entry.issue.key} ${entry.issue.summary}\n${entry.description}`,
     onclick: () => openEntry({ edit: entry }),
+    data: { id: entry.id }, draggable: true,
+    ondragstart: (e) => {
+      dragged = entry;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', entry.issue.key);
+      const el = e.currentTarget;
+      requestAnimationFrame(() => el.classList.toggle('dragged', !!dragged)); // after the picture under the pointer is taken
+    },
+    ondragend: (e) => { dragged = null; e.currentTarget.classList.remove('dragged'); },
   },
   h('span', { className: 'issue' }, projectIcon(entry.issue), keyLabel(entry.issue), h('b', { textContent: formatDuration(entry.seconds) })),
   h('span', { className: 'title', textContent: entry.issue.summary }),
@@ -134,7 +195,7 @@ function renderWeek() {
     const state = !logged ? 'none' : logged >= required ? 'done' : 'part';
     const fill = h('i');
     fill.style.width = `${required ? Math.min(100, (logged / required) * 100) : 0}%`;
-    return h('section', { className: `day${required && state === 'done' ? ' done' : ''}${i > 4 ? ' weekend' : ''}${date === today() ? ' today' : ''}`, 'aria-label': formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) },
+    return acceptDrops(h('section', { className: `day${required && state === 'done' ? ' done' : ''}${i > 4 ? ' weekend' : ''}${date === today() ? ' today' : ''}`, 'aria-label': formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) },
       h('div', { className: 'band' },
         h('div', { className: 'day-head' },
           dayIcon(state),
@@ -142,7 +203,7 @@ function renderWeek() {
           h('span', {}, h('b', { textContent: formatDuration(logged) }), required ? ` of ${formatDuration(required)}` : '')),
         h('div', { className: 'meter' }, fill)),
       h('button', { className: 'add', textContent: '+ Log time', onclick: () => openEntry({ date }) }),
-      ...entries.map(card));
+      ...entries.map(card)), date);
   }));
   const required = data.required ? days.reduce((n, d) => n + (data.required[d] ?? 0), 0) : 0;
   $('total').replaceChildren(h('strong', { textContent: formatDuration(sum(data.entries)) }), required ? ` of ${formatDuration(required)}` : '');
