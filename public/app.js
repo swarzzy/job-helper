@@ -182,9 +182,10 @@ function daySection(date) {
   const logged = sum(entries);
   const required = data.required?.[date] ?? 0;
   const state = !logged ? 'none' : logged >= required ? 'done' : 'part';
+  const weekend = date > addDays(mondayOf(date), 4);
   const fill = h('i');
   fill.style.width = `${required ? Math.min(100, (logged / required) * 100) : 0}%`;
-  return acceptDrops(h('section', { className: `day${required && state === 'done' ? ' done' : ''}${date > addDays(mondayOf(date), 4) ? ' weekend' : ''}${date === today() ? ' today' : ''}`, 'aria-label': formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) },
+  return acceptDrops(h('section', { className: `day${required && state === 'done' ? ' done' : ''}${weekend ? ' weekend' : ''}${weekend && !entries.length && !required ? ' free' : ''}${date === today() ? ' today' : ''}`, 'aria-label': formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) },
   h('div', { className: 'band' },
     h('div', { className: 'day-head' },
       dayIcon(state),

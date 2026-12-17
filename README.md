@@ -33,7 +33,7 @@ npm run fake
 ## Use
 
 **The week**
-- Each day shows the time logged and the time required. Green means the day is full, orange is today and pink is the weekend.
+- Each day shows the time logged and the time required. Green means the day is full, orange is today and pink is the weekend. Saturday and Sunday are narrow until you log time on them.
 - Click an entry to edit, duplicate or delete it. Choosing another work item moves the entry there.
 - Drag an entry to another day to move it. For a day in another week, click the entry and change its date.
 - Task keys are coloured by project. You can turn this off in **Settings**.

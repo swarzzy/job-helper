@@ -102,12 +102,18 @@ label > * { font-weight: 400; }
 
 /* Week */
 main { position: relative; flex: 1; display: flex; overflow-x: auto; }
-.board { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 13px; min-width: 1060px; padding: 12px; }
+/* Saturday and Sunday are narrow until they have something in them */
+.board { --full: minmax(0, 1fr); --narrow: minmax(112px, .6fr); --sat: var(--full); --sun: var(--full); isolation: isolate; flex: 1; display: grid; grid-template-columns: repeat(5, var(--full)) var(--sat) var(--sun); gap: 13px; min-width: 1060px; padding: 12px; }
+.board:has(> .free:nth-child(6)) { --sat: var(--narrow); }
+.board:has(> .free:nth-child(7)) { --sun: var(--narrow); }
 .day { --band: var(--gray-band); --ink: var(--gray-ink); position: relative; min-width: 0; border-radius: 10px; }
 /* Line in the middle of the gap, through the board's padding to both edges */
 .day + .day::before { content: ""; position: absolute; top: -12px; bottom: -12px; left: -7px; width: 1px; background: var(--line); }
 .day.done { --band: var(--green-band); --ink: var(--green-ink); }
-.day.weekend { --band: var(--pink-band); --ink: var(--pink-ink); background: color-mix(in srgb, var(--pink-band) 45%, var(--page)); }
+.day.weekend { --band: var(--pink-band); --ink: var(--pink-ink); }
+/* The tint fills the column from line to line, under everything in it */
+.board > .weekend::after { content: ""; position: absolute; z-index: -1; inset: -12px -6px; background: color-mix(in srgb, var(--pink-band) 45%, var(--page)); }
+.board > .weekend:last-child::after { right: -12px; }
 .day.today { --band: var(--orange-band); --ink: var(--orange-ink); }
 .band { padding: 9px 10px; border-radius: 10px; background: var(--band); }
 .day-head { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
@@ -155,7 +161,6 @@ body:has(.dashboard:not([hidden])) { height: 100vh; }
 .dashboard { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 290px; grid-template-rows: repeat(2, minmax(220px, 1fr)); gap: 12px; padding: 12px; }
 .today-column { position: relative; grid-column: 3; grid-row: 1 / 3; min-height: 0; margin: -12px 0; padding-left: 12px; border-left: 1px solid var(--line); }
 #today { height: 100%; overflow-y: auto; scrollbar-width: thin; padding: 12px 0; }
-.today-column .day { background: none; }
 /* Loading is quiet here: a small note, and the entries fade a little */
 #today[inert] > .day { opacity: .45; }
 #today[inert] .add { visibility: hidden; } /* the note takes its place */
