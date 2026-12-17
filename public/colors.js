@@ -56,31 +56,28 @@ async function iconHue(src) {
   return mainHue(ctx.getImageData(0, 0, size, size).data);
 }
 
-// { project key: { hue, seen } }; seen means the icon was available to judge.
+// { project key: { hue } }
 let known = {};
 try { known = JSON.parse(localStorage.getItem('project-colors')) ?? {}; } catch { /* start afresh */ }
 
 export const projectOf = (issue) => issue.key.replace(/-\d+$/, '');
 export const projectHue = (issue) => known[projectOf(issue)]?.hue ?? null;
 
-// Settles the colours of these issues' projects. Call before drawing them.
+// Gives projects that have no colour yet a lasting one. Call before drawing them.
+// Only these wait for their icon, once; after that the colour is known.
 export async function learnColors(issues) {
-  const before = JSON.stringify(known);
-  const fresh = new Map(); // project key -> { hue from the icon or null, seen }
+  const fresh = new Map(); // project key -> its icon
   for (const issue of issues) {
     const key = projectOf(issue);
-    if (issue.key.startsWith('#') || fresh.has(key) || known[key]?.seen || (known[key] && !issue.icon)) continue;
-    let hue = null;
-    let seen = !!issue.icon;
-    if (seen) try { hue = await iconHue(issue.icon); } catch { seen = false; }
-    fresh.set(key, { hue, seen });
+    if (!issue.key.startsWith('#') && !known[key]) fresh.set(key, issue.icon);
   }
+  if (!fresh.size) return;
+  const found = await Promise.all([...fresh].map(async ([key, icon]) => {
+    try { return [key, icon ? await iconHue(icon) : null]; } catch { return [key, null]; }
+  }));
   // Coloured icons choose first, so the other projects can keep away from them.
-  for (const [key, { hue, seen }] of [...fresh].sort(([, a], [, b]) => (a.hue === null) - (b.hue === null))) {
-    if (known[key] && hue === null) { known[key].seen = seen; continue; }
-    const used = Object.entries(known).filter(([k]) => k !== key).map(([, v]) => v.hue);
-    known[key] = { hue: pickHue(key, hue, used), seen };
+  for (const [key, hue] of found.sort(([, a], [, b]) => (a === null) - (b === null))) {
+    known[key] = { hue: pickHue(key, hue, Object.values(known).map((v) => v.hue)) };
   }
-  if (JSON.stringify(known) === before) return;
   try { localStorage.setItem('project-colors', JSON.stringify(known)); } catch { /* lasts until the page is closed */ }
 }

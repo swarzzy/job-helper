@@ -8,13 +8,13 @@ import { pickHue, mainHue } from '../public/colors.js';
 const SETTINGS = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN };
 const ENTRY = { issueId: 1001, date: '2026-03-04', start: '09:00', seconds: 1800, description: 'Test', attributes: { _JobType_: 'jt-2' } };
 
-async function setup(t, { config = SETTINGS, apiOptions } = {}) {
-  const fake = createFakeApi({ seed: false });
-  const base = await fake.start();
+async function setup(t, { config = SETTINGS, apiOptions, kept = null, fake = createFakeApi({ seed: false }) } = {}) {
+  const base = fake.state.base ?? await fake.start();
+  const keptNow = { value: kept };
   const saved = [];
   const app = await createApp({
     fixedBases: { jira: base, tempo: base }, apiOptions,
-    store: { load: async () => config, save: async (c) => saved.push(c) },
+    store: { load: async () => config, save: async (c) => saved.push(c), loadKept: async () => kept, saveKept: async (k) => { keptNow.value = structuredClone(k); } },
   });
   const url = await app.start(0);
   t.after(async () => { await app.stop(); await fake.stop(); });
@@ -25,7 +25,7 @@ async function setup(t, { config = SETTINGS, apiOptions } = {}) {
     });
     return { status: res.status, body: await res.json() };
   };
-  return { fake, call, saved, url };
+  return { fake, call, saved, url, keptNow };
 }
 
 test('durations', () => {
@@ -233,19 +233,73 @@ test('search by key, by words, and with characters that mean something in JQL', 
   assert.equal((await call('GET', 'search?q=map&project=' + encodeURIComponent('OPS" OR "'))).status, 400);
 });
 
-test('project icons come with the issue, and a missing one is not an error', async (t) => {
-  const { call, fake } = await setup(t);
-  const demo = await call('POST', 'entries', ENTRY);
-  assert.match(demo.body.issue.icon, /^data:image\/svg\+xml;base64,/);
-  assert.equal(demo.body.issue.project, 'Demo Shop');
-  const ops = await call('POST', 'entries', { ...ENTRY, issueId: 1006 });
-  assert.equal(ops.status, 200);
-  assert.equal(ops.body.issue.icon, null);
+test('what was learned is used after a restart, and renewed in the background', async (t) => {
+  const apiOptions = { keepDelayMs: 1 };
+  const pause = () => new Promise((r) => setTimeout(r, 60));
+  const week = 'week?from=2026-03-02&to=2026-03-08';
+  const first = await setup(t, { apiOptions });
+  await first.call('POST', 'entries', ENTRY);
+  await first.call('GET', week);
+  await pause();
+  const kept = first.keptNow.value;
+  assert.ok(!JSON.stringify(kept).includes(FAKE_JIRA_TOKEN) && !JSON.stringify(kept).includes(FAKE_TEMPO_TOKEN));
 
-  // Each icon is fetched once, however many issues share the project.
-  await call('GET', 'search?q=s');
-  await call('GET', 'suggestions?from=2026-03-01&to=2026-03-08');
-  assert.equal(fake.state.log.filter((r) => r.path.endsWith('/avatar/DEMO')).length, 1);
+  // Titles, account and job types are not asked for again, and icons still work.
+  const { fake } = first;
+  fake.state.log.length = 0;
+  const second = await setup(t, { apiOptions, kept, fake });
+  const { body } = await second.call('GET', week);
+  assert.equal(body.entries[0].issue.key, 'DEMO-101');
+  assert.deepEqual(fake.state.log.map((r) => r.path.split('/')[2]).sort(), ['user-schedule', 'worklogs']);
+  assert.equal((await fetch(second.url + body.entries[0].issue.icon)).status, 200);
+
+  // An old title is shown once, then replaced. The lists wait for the new one.
+  const aged = structuredClone(kept);
+  for (const [, x] of aged.issues) { x.at = Date.now() - 864e5; x.issue.summary = 'Old title'; }
+  const third = await setup(t, { apiOptions, kept: aged, fake });
+  const title = async () => (await third.call('GET', week)).body.entries[0].issue.summary;
+  assert.equal(await title(), 'Old title');
+  await pause();
+  assert.match(await title(), /^Checkout/);
+  const fourth = await setup(t, { apiOptions, kept: aged, fake });
+  assert.match((await fourth.call('GET', 'suggestions?from=2026-03-01&to=2026-03-08')).body.recent[0].summary, /^Checkout/);
+
+  // Another account starts from nothing.
+  fake.state.log.length = 0;
+  const other = await setup(t, { apiOptions, kept: { ...kept, who: 'someone else' }, fake });
+  await other.call('GET', week);
+  assert.ok(fake.state.log.some((r) => r.path.endsWith('/myself')));
+});
+
+test('titles of another week can be learned ahead of time', async (t) => {
+  const { call, fake } = await setup(t);
+  await call('POST', 'entries', ENTRY);
+  const { call: later } = await setup(t, { fake });
+  assert.deepEqual((await later('GET', 'titles?from=2026-03-02&to=2026-03-08')).body, {});
+  fake.state.log.length = 0;
+  assert.equal((await later('GET', 'week?from=2026-03-02&to=2026-03-08')).body.entries[0].issue.key, 'DEMO-101');
+  assert.ok(!fake.state.log.some((r) => r.path.endsWith('/bulkfetch')));
+});
+
+test('project icons load on their own, and a missing one is not an error', async (t) => {
+  const { call, fake, url } = await setup(t);
+  const asked = () => fake.state.log.filter((r) => r.path.includes('/avatar/')).length;
+  const demo = (await call('POST', 'entries', ENTRY)).body.issue;
+  const ops = (await call('POST', 'entries', { ...ENTRY, issueId: 1006 })).body.issue;
+  assert.equal(demo.project, 'Demo Shop');
+  assert.equal(asked(), 0); // nothing waited for them
+
+  const [icon] = await Promise.all([fetch(url + demo.icon), fetch(url + demo.icon)]);
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
+  assert.match(icon.headers.get('cache-control'), /max-age=\d+/);
+  assert.match(icon.headers.get('content-security-policy'), /default-src 'none'.*sandbox/);
+  assert.match(await icon.text(), /^<svg/);
+  assert.equal(asked(), 1); // once, however many ask
+
+  const missing = await fetch(url + ops.icon);
+  assert.deepEqual([missing.status, missing.headers.get('cache-control')], [404, 'no-store']);
+  assert.equal((await fetch(url + '/icon/0123456789abcdef')).status, 404);
 });
 
 test('interacted lists what was changed or opened on that day only', async (t) => {

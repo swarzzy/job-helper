@@ -222,7 +222,8 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
     const url = new URL(req.url, 'http://fake');
     state.log.push({ method: req.method, path: url.pathname, body });
 
-    const wait = /\bslow\b/i.test(body?.description ?? '') ? 8000 : state.delayMs;
+    const wait = /\bslow\b/i.test(body?.description ?? '') ? 8000
+      : url.pathname.includes('/avatar/') ? state.delayMs * 3 : state.delayMs; // icons arrive visibly later
     if (wait) await new Promise((r) => setTimeout(r, wait));
 
     let [status, out, type] = [];

@@ -2,12 +2,13 @@
 // npm run fake       sample data, no tokens needed, on http://localhost:5179
 // npm run fake:setup sample data, starting at the setup screen
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { createApp } from './lib/app.js';
 
 const fake = process.argv.includes('--fake');
 const port = Number(process.env.PORT) || (fake ? 5179 : 5178);
 const file = new URL('./config.json', import.meta.url);
+const keptFile = new URL('./cache.json', import.meta.url); // task titles and such; safe to delete
 
 let options;
 if (fake) {
@@ -15,7 +16,7 @@ if (fake) {
   const base = await createFakeApi({ delayMs: 600 }).start();
   const sample = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN };
   const empty = process.argv.includes('--setup');
-  // Sample mode never reads or writes config.json.
+  // Sample mode never reads or writes config.json or cache.json.
   options = { fixedBases: { jira: base, tempo: base }, store: { load: async () => (empty ? null : sample), save: async () => {} } };
   if (empty) console.log(`Setup values: sample.atlassian.net, ${FAKE_EMAIL}, ${FAKE_JIRA_TOKEN}, ${FAKE_TEMPO_TOKEN}`);
 } else {
@@ -28,6 +29,11 @@ if (fake) {
         }
       },
       save: (c) => writeFile(file, JSON.stringify(c, null, 2)),
+      loadKept: async () => { try { return JSON.parse(await readFile(keptFile, 'utf8')); } catch { return null; } },
+      saveKept: async (kept) => {
+        const part = new URL(`./cache.json.${process.pid}`, import.meta.url);
+        try { await writeFile(part, JSON.stringify(kept)); await rename(part, keptFile); } catch (e) { console.warn(`Could not save cache.json: ${e.message}`); }
+      },
     },
   };
 }

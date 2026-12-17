@@ -12,7 +12,7 @@ The page never calls Tempo or Jira itself, because that would put the tokens in 
 
 | File | Purpose |
 |---|---|
-| `server.js` | Starts the app, in real or sample mode. Reads and writes `config.json` |
+| `server.js` | Starts the app, in real or sample mode. Reads and writes `config.json` and `cache.json` |
 | `lib/app.js` | Web server: page files, routes, input checks |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
 | `public/app.js` | The page: week, entry window, settings |
@@ -30,7 +30,7 @@ There is no build step and no package to install.
 These are deliberate; keep them when changing things.
 
 - **Nothing is shown as done before it is.** Saving covers the window until Tempo answers. There are no background saves and no optimistic updates.
-- **Nothing jumps.** Loading states cover what is there instead of moving it. The week appears only once entries, project icons and fonts are all ready.
+- **Nothing jumps.** Loading states cover what is there instead of moving it. The week appears only once entries and fonts are ready. Project icons may come later, because their fixed-size box is there from the start.
 - **Errors appear where the action was**, with the input kept. They never pop up later.
 
 ## Local API
@@ -40,9 +40,11 @@ These are deliberate; keep them when changing things.
 | `GET /api/status` | Whether it is set up, and the non-secret settings |
 | `POST /api/settings` | Checks new settings against Jira and Tempo, then saves them |
 | `GET /api/week?from&to` | Entries, work attributes and required hours |
+| `GET /api/titles?from&to` | `{}`, after learning the titles of that period |
 | `GET /api/suggestions?from&to` | The Recent and Assigned lists |
 | `GET /api/interacted?date` | Issues opened or changed that day |
 | `GET /api/search?q&project` | Issues by key or title |
+| `GET /icon/:id` | A project icon |
 | `POST /api/entries` | The new entry |
 | `PUT /api/entries/:id` | The changed entry. It has a new id if it was moved |
 | `PATCH /api/entries/:id` | The entry, moved to another day. Takes only `date` and `start` |
@@ -59,18 +61,31 @@ These are deliberate; keep them when changing things.
 
 ## Jira
 
-- Worklogs carry only issue ids, so titles are fetched in bulk and kept for 10 minutes.
+- Worklogs carry only issue ids, so titles are fetched in bulk and remembered. See [Speed](#speed).
 - If an entry is saved but its title cannot be loaded, the save is still reported as successful. Otherwise a retry would log the time twice.
-- Project icons need authorization, so the server fetches them and puts them inside the data. A project without one gets a letter.
+- Project icons need authorization, so the page loads them through the server at `/icon/<id>`. The id comes from the icon's address in Jira, so a changed icon gets a new one and the browser can keep each for a week. A project without an icon gets a letter.
 - **Interacted** combines two searches:
   - changed: `issuekey IN updatedBy("<account id>", "2026/12/17", "2026/12/17")`
   - opened: `lastViewed >= "2026-12-17" AND lastViewed < "2026-12-18"`
 
   Checked against a real Jira: both use the day in the time zone of the user's Jira profile, and the end date of `updatedBy` is included. Comments, status changes and attachments count as changes. `lastViewed` holds only the latest view.
 
+## Speed
+
+Tempo answers in about 0.2 seconds. Nearly everything above that was waiting for Jira, so:
+
+- **Task titles, the account and the job types are remembered**, also between runs, in `cache.json`. Values older than 10 minutes are still used, and renewed in the background for next time. So a renamed task can show its old title once. Time entries are never remembered. The Recent list does wait for fresh titles, because it also shows each task's status.
+- **The lists are loaded before they are needed.** Recent and Assigned follow the week, and are renewed when you come back to the page after 10 minutes. Interacted starts loading when the entry window opens.
+- **Titles of the previous and next week** are learned after the lists.
+- **Project icons** load on their own and are kept by the browser.
+
+Early loading never changes what is on screen. If it fails, nothing is shown, and the data is asked for again when it is needed.
+
+`cache.json` belongs to one Jira address and email, and is ignored for any other. It holds no tokens and is safe to delete.
+
 ## Project colours
 
-Each project gets one of 12 hues. If its icon has a clear colour, the nearest hue is used. Black, grey and missing icons get a hue derived from the project key, kept away from hues already taken. The style sheet turns the hue into readable light and dark shades.
+Each project gets one of 12 hues. If its icon has a clear colour, the nearest hue is used. Black, grey and missing icons get a hue derived from the project key, kept away from hues already taken. A project seen for the first time waits for its icon, so its colour never changes on screen; this happens once. The style sheet turns the hue into readable light and dark shades.
 
 The choice is stored in the browser, along with the theme and the on/off setting. Clearing the browser's data may change some colours.
 
@@ -84,7 +99,7 @@ The choice is stored in the browser, along with the theme and the on/off setting
 
 ## Sample mode
 
-`npm run fake` starts an imitation of both APIs that rejects the same mistakes the real ones do. It never reads or writes `config.json`, and everything is forgotten when it stops.
+`npm run fake` starts an imitation of both APIs that rejects the same mistakes the real ones do. It never reads or writes `config.json` or `cache.json`, and everything is forgotten when it stops.
 
 Put a word in the description to see how the page reacts:
 

@@ -35,6 +35,14 @@ async function request(method, path, body) {
   return data;
 }
 
+// Something asked for once, for everyone who turns out to need it. `now` is filled in when it is here.
+function ask(path) {
+  const asked = { at: Date.now(), now: null, failed: false };
+  asked.promise = request('GET', path).then((r) => (asked.now = r));
+  asked.promise.catch(() => { asked.failed = true; }); // whoever waits for it shows the error
+  return asked;
+}
+
 const spinner = (text) => [h('div', { className: 'spinner' }), h('div', { textContent: text })];
 
 // ---------------------------------------------------------------- Week
@@ -76,6 +84,7 @@ async function loadWeek(monday) {
     renderWeek();
     $('board-busy').hidden = true;
     setLoading(false);
+    prepare();
   } catch (e) {
     setLoading(false);
     $('board').inert = true;
@@ -89,6 +98,21 @@ async function loadWeek(monday) {
     box.replaceChildren(h('div', { textContent: e.message, role: 'alert' }), h('div', { className: 'choices' }, ...[back, retry].filter(Boolean)));
     retry.focus();
   }
+}
+
+// Fetches what is likely to be wanted next, unnoticed: the lists of the entry
+// window, then the titles of the weeks around this one.
+const prepared = new Set(); // weeks
+async function prepare() {
+  const shown = week;
+  try {
+    await getLists().promise;
+    for (const monday of [addDays(shown, -7), addDays(shown, 7)]) {
+      if (week !== shown || prepared.has(monday)) continue;
+      prepared.add(monday);
+      await request('GET', `titles?from=${monday}&to=${addDays(monday, 6)}`);
+    }
+  } catch { /* it is asked for again when needed */ }
 }
 
 // Moves an entry to another day, with the week covered until Tempo has answered.
@@ -151,10 +175,19 @@ function attributeSummary(entry) {
   });
 }
 
-// The project's icon from Jira, or the first letter of its key.
+// The project's icon from Jira, or the first letter of its key. The icon may
+// arrive later; its box has a fixed size, so nothing moves when it does.
+const missingIcons = new Set();
 function projectIcon(issue) {
-  if (issue.icon) return h('img', { className: 'project', src: issue.icon, alt: '', title: issue.project });
-  return h('span', { className: 'project letter', textContent: issue.key[0], title: issue.project ?? '', 'aria-hidden': 'true' });
+  const letter = () => h('span', { className: 'project letter', textContent: issue.key[0], title: issue.project ?? '', 'aria-hidden': 'true' });
+  if (!issue.icon || missingIcons.has(issue.icon)) return letter();
+  const img = h('img', { className: 'project', alt: '', title: issue.project, src: issue.icon });
+  if (!img.complete) {
+    img.classList.add('coming');
+    img.onload = () => img.classList.remove('coming');
+  }
+  img.onerror = () => { missingIcons.add(issue.icon); img.replaceWith(letter()); };
+  return img;
 }
 
 function keyLabel(issue) {
@@ -236,8 +269,17 @@ document.addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- Entry dialog
 
 let form = null; // { edit, issue, tab }
-let suggestions = null; // { recent, assigned }
-const interacted = new Map(); // date -> issues; asked again each time the dialog opens
+const LISTS_MS = 10 * 60 * 1000;
+let lists = null; // asked: { recent, assigned }
+function getLists() {
+  if (!lists || lists.failed || Date.now() - lists.at > LISTS_MS) lists = ask(`suggestions?from=${addDays(today(), -21)}&to=${today()}`);
+  return lists;
+}
+const interacted = new Map(); // date -> asked: { issues }; forgotten each time the dialog opens
+function getInteracted(date) {
+  if (!interacted.has(date) || interacted.get(date).failed) interacted.set(date, ask(`interacted?date=${date}`));
+  return interacted.get(date);
+}
 const projects = new Map(); // key -> name, of every project seen in the lists
 let project = ''; // key of the project the list is limited to; kept until the page is closed
 let unsure = false; // a save may or may not have gone through
@@ -261,6 +303,7 @@ function openEntry({ date = today(), edit = null, copy = null }) {
   renderChosen();
   if (!$('entry').open) $('entry').showModal();
   interacted.clear();
+  if (!edit) getInteracted($('date').value); // ready by the time its tab is clicked
   $('search').value = '';
   showList();
   (form.issue ? $('duration') : $('search')).focus();
@@ -295,7 +338,9 @@ function renderHint() {
 
 // Adds the projects of these issues to the filter.
 function offerProjects(issues) {
+  const before = projects.size;
   for (const i of issues) if (!i.key.startsWith('#')) projects.set(projectOf(i), i.project);
+  if (projects.size === before) return;
   $('project').replaceChildren(h('option', { value: '', textContent: 'All projects' }),
     ...[...projects].sort(([a], [b]) => a.localeCompare(b)).map(([key, name]) => h('option', { value: key, textContent: name ? `${key} · ${name}` : key })));
   $('project').value = project;
@@ -339,23 +384,20 @@ async function showList() {
     if (form.tab === 'interacted') {
       const date = $('date').value;
       if (!date) return note('Pick a date to see what you opened or changed that day.');
-      if (!interacted.has(date)) {
-        note(...spinner('Asking Jira'));
-        const { issues } = await request('GET', `interacted?date=${date}`);
-        interacted.set(date, issues);
-        offerProjects(issues);
-      }
+      const asked = getInteracted(date);
+      if (!asked.now) note(...spinner('Asking Jira'));
+      const { issues } = await asked.promise;
+      offerProjects(issues);
       const day = formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
-      if (run === searchRun) renderIssues(interacted.get(date).filter(inProject), `Nothing opened or changed${where} on ${day}.`, `Opened or changed on ${day}`);
+      if (run === searchRun) renderIssues(issues.filter(inProject), `Nothing opened or changed${where} on ${day}.`, `Opened or changed on ${day}`);
       return;
     }
-    if (!suggestions) {
-      note(...spinner('Loading work items'));
-      suggestions = await request('GET', `suggestions?from=${addDays(today(), -21)}&to=${today()}`);
-      offerProjects([...suggestions.recent, ...suggestions.assigned]);
-    }
+    const asked = getLists();
+    if (!asked.now) note(...spinner('Loading work items'));
+    const found = await asked.promise;
+    offerProjects([...found.recent, ...found.assigned]);
     if (run === searchRun) {
-      renderIssues(suggestions[form.tab].filter(inProject),
+      renderIssues(found[form.tab].filter(inProject),
         form.tab === 'recent' ? `Nothing logged${where} in the last three weeks.` : `No open work items${where} assigned to you.`);
     }
   } catch (e) {
@@ -415,10 +457,8 @@ async function save(another) {
   data.entries = data.entries.filter((e) => e.id !== result.id && e.id !== edit?.id); // moving gives it a new id
   const visible = result.date >= week && result.date <= addDays(week, 6);
   if (visible) data.entries.push(result);
-  if (suggestions) {
-    suggestions.recent = [result.issue, ...suggestions.recent.filter((i) => i.id !== result.issue.id)];
-    offerProjects([result.issue]);
-  }
+  // Also when the lists are still on their way: they may have been read before this was saved.
+  lists?.promise.then((l) => { l.recent = [result.issue, ...l.recent.filter((i) => i.id !== result.issue.id)]; }, () => {});
   renderWeek();
 
   if (!another) {
@@ -543,7 +583,8 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
     status = await request('GET', 'status');
     setBusy($('settings'), '');
     $('settings').close();
-    suggestions = null;
+    lists = null;
+    prepared.clear();
     projects.clear(); // it may be another Jira
     project = '';
     loadWeek(week);
@@ -559,7 +600,11 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
 $('prev').onclick = () => loadWeek(addDays(week, -7));
 $('next').onclick = () => loadWeek(addDays(week, 7));
 $('this-week').onclick = () => loadWeek(mondayOf(today()));
-$('reload').onclick = () => { suggestions = null; loadWeek(week); };
+$('reload').onclick = () => { lists = null; loadWeek(week); };
+// Back after a while: have fresh lists ready again.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && data && !loading && !document.querySelector('dialog[open]')) prepare();
+});
 $('new').onclick = () => openEntry({});
 
 document.addEventListener('keydown', (e) => {

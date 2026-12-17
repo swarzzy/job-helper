@@ -1,5 +1,10 @@
 # Holds your Jira and Tempo tokens
 config.json
+
+# Remembered task titles
+cache.json
+cache.json.*
+
 node_modules/
 
 # Settings for one person only

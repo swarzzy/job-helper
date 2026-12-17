@@ -62,7 +62,9 @@ npm run fake
 
 They are stored **as plain text** in `config.json` in this folder. That file is ignored by git; do not share it. The tokens are sent only to Jira and Tempo, and never back to the page. The server accepts connections only from this computer.
 
-To disconnect, stop the app, delete `config.json`, and revoke both tokens where you created them.
+Titles of tasks you have seen are kept in `cache.json`, so weeks open faster. It is ignored by git too, holds no tokens, and is safe to delete.
+
+To disconnect, stop the app, delete `config.json` and `cache.json`, and revoke both tokens where you created them.
 
 ## Good to know
 
