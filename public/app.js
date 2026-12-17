@@ -51,7 +51,7 @@ async function loadWeek(monday) {
   if (loading) return;
   setLoading(true);
   const box = $('board-busy').firstElementChild;
-  box.replaceChildren(...spinner(view === 'dashboard' ? `Loading ${formatDate(day, { weekday: 'short', day: 'numeric', month: 'short' })}` : `Loading ${weekName(monday)}`));
+  box.replaceChildren(...spinner(view === 'dashboard' ? 'Fetching…' : `Loading ${weekName(monday)}`));
   $('board-busy').hidden = false;
   try {
     const loaded = await request('GET', `week?from=${monday}&to=${addDays(monday, 6)}`);
@@ -225,7 +225,7 @@ const dashboard = createDashboard({
   ready: () => fonts,
   services: () => status,
   logged: (issue) => (hasDay() ? sum(onDay(day).filter((e) => e.issueId === issue.id)) : 0),
-  logTime: (preset) => openEntry({ preset, date: day }),
+  logTime: ({ jobType, ...preset }) => openEntry({ preset: { ...preset, attributes: jobTypeNamed(jobType) }, date: day }),
   changed: async () => { status = await request('GET', 'status'); },
 });
 
@@ -286,7 +286,18 @@ let unsure = false; // a save may or may not have gone through
 let searchRun = 0;
 let searchTimer = 0;
 
-// `preset` holds what is known about a new entry: { issue, seconds, description }.
+// The attribute value of the job type whose name starts like this, such as
+// "Validation" for "Validation & Verification". Empty if there is none.
+function jobTypeNamed(name) {
+  if (!name) return {};
+  for (const a of data.attributes) {
+    const option = a.type === 'STATIC_LIST' && a.required && a.options.find((o) => o.name.toLowerCase().startsWith(name.toLowerCase()));
+    if (option) return { [a.key]: option.value };
+  }
+  return {};
+}
+
+// `preset` holds what is known about a new entry: { issue, seconds, description, attributes }.
 function openEntry({ date = today(), edit = null, copy = null, preset = null }) {
   const from = edit ?? copy ?? preset;
   form = { edit, issue: from?.issue ?? null, tab: 'recent' };
@@ -386,7 +397,7 @@ async function showList() {
       const date = $('date').value;
       if (!date) return note('Pick a date to see what you opened or changed that day.');
       const asked = getInteracted(date);
-      if (!asked.now) note(...spinner('Asking Jira'));
+      if (!asked.now) note(...spinner('Fetching…'));
       const { issues } = await asked.promise;
       offerProjects(issues);
       const day = formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });

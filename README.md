@@ -46,7 +46,14 @@ Click **Dashboard** to see a whole day on one page. It opens on today; use the a
 - **GitHub** and **Calendar**: optional. See [Connect GitHub and Google Calendar](#connect-github-and-google-calendar).
 - The time entries of that day, as in the week.
 
-**+ Log** opens the entry window with what is known already filled in.
+**+ Log** opens the entry window with what is known already filled in:
+- The task, if a pull request or event names one, such as `ABC-123`. For an event this can also be in the description, if it names only one task.
+- The job type for pull requests: **Coding** for your own, **Validation** for those you reviewed.
+- The length of an event.
+
+The circle on a Jira task shows who it is assigned to.
+
+A day you have opened before shows its last known cards at once and renews them in the background. "Fetching…" at the top of a card means that fresh data is still on its way.
 
 **Logging time**
 - Time spent can be written as `1h 30m`, `45m` or `1.5h`.
@@ -84,9 +91,9 @@ Google may take a while to show changed events at this address.
 
 They are stored **as plain text** in `config.json` in this folder, and so is the calendar address, which lets anyone who has it read your calendar. That file is ignored by git; do not share it. Each is sent only to the service it belongs to, and never back to the page. The server accepts connections only from this computer.
 
-Titles of tasks you have seen are kept in `cache.json`, so weeks open faster. It is ignored by git too, holds no tokens, and is safe to delete.
+Titles of tasks you have seen are kept in `cache.json`, so weeks open faster. It is ignored by git too, holds no tokens, and is safe to delete. What the dashboard's cards last showed is kept in your browser, in this site's data.
 
-To disconnect, stop the app, delete `config.json` and `cache.json`, and revoke the tokens where you created them. The calendar address can be reset in Google Calendar.
+To disconnect, stop the app, delete `config.json` and `cache.json`, clear this site's data in your browser, and revoke the tokens where you created them. The calendar address can be reset in Google Calendar.
 
 ## Good to know
 

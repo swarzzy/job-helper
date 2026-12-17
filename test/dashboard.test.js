@@ -23,7 +23,7 @@ async function setup(t, config = SETTINGS) {
     const res = await fetch(`${url}/api/${path}`, { method, headers: method === 'GET' ? {} : { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
     return { status: res.status, body: await res.json() };
   };
-  return { fake, call, saved };
+  return { fake, call, saved, url };
 }
 
 test('notifications: what others did on my issues, newest first', async (t) => {
@@ -65,8 +65,39 @@ test('GitHub: only what I did that day, with the Jira task it names', async (t) 
     'sample/web#409': ['pull', 'merged', 'reviewed', null],
     'sample/tools#57': ['issue', 'open', 'commented', null],
   });
+  assert.deepEqual(items.filter((i) => i.mine).map((i) => i.name), ['sample/web#412']);
   const before = (await call('GET', `github?date=${YESTERDAY}`)).body.items;
   assert.deepEqual(before.map((i) => [i.name, i.did.join(), i.issue.key]), [['sample/web#388', 'merged', 'DEMO-104']]);
+});
+
+test('calendar events come with the Jira task they name', async (t) => {
+  const { call } = await setup(t, { ...SETTINGS, calendarAddress: FAKE_CALENDAR });
+  const { events } = (await call('GET', `calendar?date=${today()}`)).body;
+  const named = Object.fromEntries(events.map((e) => [e.title, e.issue?.key ?? null]));
+  assert.deepEqual(named, {
+    'Robin is away': null, 'Daily sync': null, 'DEMO-101: basket walkthrough': 'DEMO-101', 'Map libraries: first results': 'DEMO-102', 'One-to-one': null,
+  });
+  assert.ok(events.every((e) => !('taskText' in e)));
+});
+
+test('calendar: a description counts only when it names one task', () => {
+  const at = ['DTSTART:20260610T080000Z', 'DTEND:20260610T090000Z'];
+  const text = file(['UID:a', 'SUMMARY:ab-1 wins', 'DESCRIPTION:CD-2', ...at], ['UID:b', 'SUMMARY:Same key twice', 'DESCRIPTION:CD-2 https://x/browse/CD-2', ...at],
+    ['UID:c', 'SUMMARY:Agenda', 'DESCRIPTION:CD-2\\, CD-3', ...at], ['UID:d', 'SUMMARY:Room', 'DESCRIPTION:room-5', ...at]);
+  const from = Date.parse('2026-06-10T00:00:00Z');
+  assert.deepEqual(eventsBetween(text, from, from + 864e5).map((e) => [e.title, e.taskText]), [['ab-1 wins', 'ab-1 wins'], ['Agenda', ''], ['Room', ''], ['Same key twice', 'CD-2']]);
+});
+
+test('tasks come with their assignee, whose photo loads on its own', async (t) => {
+  const { call, fake, url } = await setup(t);
+  fake.state.views.push([1001, '2026-03-04'], [1005, '2026-03-04'], [1006, '2026-03-04']);
+  const { issues } = (await call('GET', 'interacted?date=2026-03-04')).body;
+  assert.deepEqual(issues.map((i) => [i.key, i.assignee?.name ?? null]).sort(), [['DEMO-101', 'Sam Sample'], ['DEMO-105', 'Alex Example'], ['OPS-12', null]]);
+  const photo = (key) => fetch(url + issues.find((i) => i.key === key).assignee.photo);
+  assert.equal((await photo('DEMO-101')).headers.get('content-type'), 'image/svg+xml');
+  assert.equal((await photo('DEMO-105')).status, 404);
+  const { items } = (await call('GET', `notifications?from=${YESTERDAY}&to=${today()}`)).body;
+  assert.ok(items.every((i) => i.issue.assignee.name === 'Sam Sample'));
 });
 
 test('connecting is checked first, kept apart from the main settings, and can be undone', async (t) => {

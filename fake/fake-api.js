@@ -120,19 +120,24 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
     fields: { summary, status: { name: status }, project: project(key.split('-')[0]) },
   });
 
+  // Alex's photo does not load, to show the initials.
+  const person = (id, displayName) => ({ accountId: id, displayName, avatarUrls: { '48x48': `${state.base}/photos/${id}/avatar/48` } });
+  const ALEX = person('fake-Alex', 'Alex Example');
+  const assigneeOf = (row) => (row[4] ? person(ME, 'Sam Sample') : row[0] === 1005 ? ALEX : null);
+
   // The latest 20 comments and 40 changes, as in Jira.
   const withActivity = (row) => {
     const issue = issueView(row);
     const { comments = [], histories = [] } = state.activity[row[0]] ?? {};
     Object.assign(issue.fields, {
-      assignee: row[4] ? { accountId: ME } : null, reporter: null, watches: { isWatching: false },
+      assignee: assigneeOf(row), reporter: null, watches: { isWatching: false },
       comment: { comments: comments.slice(-20), total: comments.length, maxResults: 20 },
     });
     issue.changelog = { histories: histories.slice(-40).reverse(), total: histories.length, maxResults: 40 };
     return issue;
   };
 
-  function searchJql(jql) {
+  function searchJql(jql, fields = []) {
     if (jql.includes('watcher = currentUser()')) {
       return ISSUES.filter((r) => r[4] || JSON.stringify(state.activity[r[0]] ?? '').includes(ME)).map(withActivity);
     }
@@ -149,7 +154,7 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
       const words = text[1].toLowerCase().split(/\s+/).map((w) => w.replace(/\*$/, '')).filter(Boolean);
       rows = rows.filter((r) => words.every((w) => r[2].toLowerCase().split(/\W+/).some((t) => t.startsWith(w))));
     }
-    return rows.map(issueView);
+    return rows.map((r) => { const i = issueView(r); if (fields.includes('assignee')) i.fields.assignee = assigneeOf(r); return i; });
   }
 
   // Returns [status, body, contentType?]
@@ -217,6 +222,10 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
       return p === new URL(FAKE_CALENDAR).pathname ? [200, state.calendar(), 'text/calendar'] : [404, 'Not found', 'text/html'];
     }
 
+    if (method === 'GET' && p === `/photos/${ME}/avatar/48`) {
+      return [200, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#5b7fd1"/><circle cx="24" cy="19" r="9" fill="#fff"/><path d="M6 48a18 18 0 0 1 36 0z" fill="#fff"/></svg>', 'image/svg+xml'];
+    }
+
     if (p.startsWith('/rest/api/3/')) {
       const expected = `Basic ${Buffer.from(`${FAKE_EMAIL}:${FAKE_JIRA_TOKEN}`).toString('base64')}`;
       if (headers.authorization !== expected) return [401, 'Client must be authenticated to access this resource.', 'text/plain'];
@@ -243,7 +252,7 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
         const found = ISSUES.filter((r) => wanted.includes(String(r[0])) || wanted.includes(r[1]));
         return [200, { issues: found.map(issueView), issueErrors: [] }];
       }
-      if (method === 'POST' && p === '/rest/api/3/search/jql') return [200, { issues: searchJql(body.jql), isLast: true }];
+      if (method === 'POST' && p === '/rest/api/3/search/jql') return [200, { issues: searchJql(body.jql, body.fields), isLast: true }];
     }
     return [404, { errorMessages: [`No such endpoint: ${method} ${p}`], errors: {} }];
   }

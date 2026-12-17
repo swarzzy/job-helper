@@ -61,7 +61,8 @@ export function calendarFile() {
   const event = (uid, title, from, to, ...more) => ['BEGIN:VEVENT', `UID:${uid}`, `SUMMARY:${title}`, `DTSTART:${from}`, `DTEND:${to}`, ...more, 'END:VEVENT'];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:sam@example.com',
     ...event('sync', 'Daily sync', '20260105T000500', '20260105T002500', 'RRULE:FREQ=DAILY', 'X-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij'),
-    ...event('plan', 'Sprint planning', `${day}T${pad(soon)}0000`, `${day}T${pad(soon + 1)}0000`, 'LOCATION:https://example.zoom.us/j/123456'),
+    ...event('plan', 'DEMO-101: basket walkthrough', `${day}T${pad(soon)}0000`, `${day}T${pad(soon + 1)}0000`, 'LOCATION:https://example.zoom.us/j/123456'),
+    ...event('spike', 'Map libraries: first results', `${day}T224500`, `${day}T231500`, 'DESCRIPTION:See https://sample.atlassian.net/browse/DEMO-102'),
     ...event('chat', 'One-to-one', `${day}T231500`, `${day}T234500`),
     'BEGIN:VEVENT', 'UID:trip', 'SUMMARY:Robin is away', `DTSTART;VALUE=DATE:${day}`, 'END:VEVENT',
     ...event('no', 'A meeting Sam declined', `${day}T150000`, `${day}T160000`, 'ATTENDEE;CN="Sample, Sam";PARTSTAT=DECLINED:mailto:sam@example.com'),

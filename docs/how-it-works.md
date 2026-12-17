@@ -21,6 +21,7 @@ The page never calls any of them itself, because that would put the tokens in th
 | `lib/calendar.js` | Reads a calendar file, including repeating events and time zones |
 | `public/app.js` | The page: week, entry window, settings, switching views |
 | `public/dashboard.js` | The four cards of the dashboard, and connecting GitHub and the calendar |
+| `public/saved.js` | The last lists of the dashboard, kept in the browser |
 | `public/dom.js` | Building blocks both use |
 | `public/time.js` | Durations, dates and weeks |
 | `public/colors.js` | Picks a lasting colour for each project |
@@ -37,6 +38,7 @@ There is no build step and no package to install.
 These are deliberate; keep them when changing things.
 
 - **Nothing is shown as done before it is.** Saving covers the window until Tempo answers. There are no background saves and no optimistic updates.
+- **Saved data is shown only on the dashboard's cards,** and always while fresh data is on its way.
 - **Nothing jumps.** Loading states cover what is there instead of moving it. The week appears only once entries and fonts are ready. Project icons may come later, because their fixed-size box is there from the start.
 - **Errors appear where the action was**, with the input kept. They never pop up later.
 
@@ -96,7 +98,9 @@ Early loading never changes what is on screen. If it fails, nothing is shown, an
 
 ## Dashboard
 
-The address `#dashboard` opens today and `#dashboard/2026-12-31` another day, so reloading and the Back button work. Moving between days replaces the address, so Back leaves the dashboard. The column with the day's entries is drawn from the week, which is loaded only if the day is in another one. For days to come, only the calendar is asked. The four cards load on their own, each behind its own cover and with its own errors. They have a fixed size and scroll inside.
+The address `#dashboard` opens today and `#dashboard/2026-12-31` another day, so reloading and the Back button work. Moving between days replaces the address, so Back leaves the dashboard. The column with the day's entries is drawn from the week, which is loaded only if the day is in another one. For days to come, only the calendar is asked. The four cards load on their own, each with its own errors. They have a fixed size and scroll inside.
+
+**Saved lists.** The answer to each card's request is kept in the browser (`public/saved.js`). A day that was opened before shows its saved lists at once, and they can be used while fresh ones are fetched; the header says "Fetching…" meanwhile. If the answer is the same, nothing is drawn again. If fetching fails, the saved list stays, and the header says when it is from and why it could not be renewed. About two months of days are kept. Saved lists belong to one Jira address and email, and are dropped for any other; those of GitHub or the calendar are dropped when that connection changes. Time entries are never saved.
 
 **Notifications.** Jira has no official way to read the list behind its bell, so `notifications` in `lib/api.js` builds a similar one. Today also covers yesterday, for what came in after work; other days stand alone:
 
@@ -109,7 +113,11 @@ The address `#dashboard` opens today and `#dashboard/2026-12-31` another day, so
 
 Your own actions are left out. A Jira search returns only the latest 20 comments and 40 changes of an issue. If those do not reach back far enough, older comments are asked for page by page, and status and assignee changes with a request that skips all others. "New" means later than the newest one at the previous visit, which is remembered in the browser.
 
-**GitHub.** It takes a separate GraphQL request for each kind of action: opened, merged or closed, reviewed, pushed and commented. One broad search with all details took 25 seconds for a day two weeks ago; these take about 3 for any day. Every search needs `is:pr` or `is:issue`, or GitHub finds nothing without saying why. Pushes count only on your own pull requests. The Jira task comes from a key in the title or branch name.
+**GitHub.** It takes a separate GraphQL request for each kind of action: opened, merged or closed, reviewed, pushed and commented. One broad search with all details took 25 seconds for a day two weeks ago; these take about 3 for any day. Every search needs `is:pr` or `is:issue`, or GitHub finds nothing without saying why. Pushes count only on your own pull requests. The Jira task comes from a key in the title or branch name. The job type is chosen by its name: the first required one that starts with "Coding" for your own pull requests, even if you also answered a review there, or with "Validation" for others you reviewed. Otherwise none is chosen.
+
+**Calendar.** The Jira task comes from a key in the title, or in the description when that names exactly one. All-day events have no **+ Log** button.
+
+**Assignees** are read only for the Jira tasks and notifications. Their photos load like project icons, through `/icon/…`, with initials if there is none.
 
 **Calendar.** The secret iCal address gives the whole calendar as a file, so the server works out the day itself: repeats, moved and cancelled occurrences, time zones and clock changes. Declined events are left out. Rules that repeat within a day are not supported, because Google does not create them.
 

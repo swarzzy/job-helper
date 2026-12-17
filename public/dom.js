@@ -52,6 +52,18 @@ export function projectIcon(issue) {
   return img;
 }
 
+// A circle with the assignee's photo or initials, or an empty one if there is none.
+export function assigneePhoto({ assignee }) {
+  const title = assignee ? `Assigned to ${assignee.name}` : 'Nobody is assigned';
+  const initials = () => h('span', { className: 'person', title, role: 'img', 'aria-label': title,
+    textContent: assignee.name.split(/\s+/).filter(Boolean).map((w) => [...w][0]).filter((_, i, all) => i === 0 || i === all.length - 1).join('').toUpperCase() });
+  if (!assignee) return h('span', { className: 'person nobody', title, role: 'img', 'aria-label': title });
+  if (!assignee.photo || missingIcons.has(assignee.photo)) return initials();
+  const img = h('img', { className: 'person', alt: title, title, src: assignee.photo });
+  img.onerror = () => { missingIcons.add(assignee.photo); img.replaceWith(initials()); };
+  return img;
+}
+
 export function keyLabel(issue) {
   const el = h('span', { className: 'key', textContent: issue.key });
   const hue = projectHue(issue);
