@@ -180,7 +180,7 @@ body:has(.dashboard:not([hidden])) { height: 100vh; }
 .panel-body { position: relative; flex: 1; min-height: 0; }
 .panel-body > .busy { background: none; }
 .panel-body > .busy .busy-box { margin: 0 16px; padding: 14px 20px; }
-.panel-list { height: 100%; overflow-y: auto; scrollbar-width: thin; }
+.panel-list { container-type: inline-size; height: 100%; overflow-y: auto; scrollbar-width: thin; }
 .panel-list .note { height: 100%; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; padding: 16px 24px; color: var(--muted); text-align: center; }
 .panel-list .note button { color: var(--text); }
 .panel-list .foot { padding: 8px 14px; color: var(--muted); font-size: 12px; }
@@ -198,6 +198,8 @@ a.item:focus-visible { outline-offset: -2px; }
 .item a.name:hover { text-decoration: underline; }
 .person { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: var(--line); color: var(--text); font-size: 10px; font-weight: 600; line-height: 1; overflow: hidden; }
 .person.nobody { background: none; border: 1.5px dashed var(--line-strong); }
+.item .logged { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@container (max-width: 440px) { .item .logged span { display: none; } } /* leaves more room for the title */
 .item .side { flex: none; min-width: 78px; display: flex; justify-content: flex-end; gap: 6px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .item .side > * { display: inline-grid; place-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); background: var(--panel); color: var(--text); font-size: 12.5px; font-weight: 500; text-decoration: none; }
 .item .side > :hover:not(:disabled) { background: var(--raised); border-color: var(--line-strong); }

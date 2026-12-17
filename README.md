@@ -41,9 +41,9 @@ npm run fake
 **The dashboard**
 
 Click **Dashboard** to see a whole day on one page. It opens on today; use the arrows or the calendar button for another day.
-- **Jira tasks**: what you opened or changed, with the time already logged or a **+ Log** button.
+- **Jira tasks**: what you opened or changed, with the time already logged and a **+ Log** button.
 - **Notifications**: what others did that day: mentions, comments, assignments and status changes. Today includes yesterday. It is close to Jira's bell, but not the same list.
-- **GitHub** and **Calendar**: optional. See [Connect GitHub and Google Calendar](#connect-github-and-google-calendar).
+- **GitHub** and **Calendar**: optional. See [Connect GitHub and Google Calendar](#connect-github-and-google-calendar). A GitHub item also shows the time already logged to its task that day.
 - The time entries of that day, as in the week.
 
 **+ Log** opens the entry window with what is known already filled in:

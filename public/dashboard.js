@@ -51,15 +51,17 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
     className: 'log', textContent: '+ Log', disabled: !logging, title: `Log time for ${what}`, 'aria-label': `Log time for ${what}`, onclick: () => logTime(preset),
   });
   const side = (...content) => h('span', { className: 'side' }, ...content);
+  // The time the task already has on this day. It comes before the photo, so photos and buttons stay in line.
+  const loggedTime = (issue) => { const seconds = issue ? logged(issue) : 0; return seconds ? h('span', { className: 'logged', title: 'Logged on this day' }, formatDuration(seconds), h('span', { textContent: ' logged' })) : null; };
 
   function taskRow(issue) {
-    const seconds = logged(issue);
     return h('div', { className: 'item' },
       h('span', { className: 'item-text' },
         h('span', { className: 'item-top' }, projectIcon(issue), keyLabel(issue), h('span', { className: 'rest', textContent: [issue.how === 'changed' ? 'Changed' : 'Opened', issue.status].filter(Boolean).join(', ') })),
         link({ className: 'name', href: issueUrl(issue), textContent: issue.summary, title: issue.summary })),
+      loggedTime(issue),
       assigneePhoto(issue),
-      side(seconds ? `${formatDuration(seconds)} logged` : logButton(issue.key, { issue })));
+      side(logButton(issue.key, { issue })));
   }
 
   const isNew = (n) => day === today() && !!seenBefore && n.at > seenBefore;
@@ -85,6 +87,7 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
       h('span', { className: 'item-text' },
         h('span', { className: 'item-top' }, i.issue ? keyLabel(i.issue) : null, h('span', { className: 'rest', textContent: `${i.name}, you ${i.did.join(' and ')}`, title: `${i.name}, ${i.state}` })),
         link({ className: 'name', href: i.url, textContent: i.title, title: i.title })),
+      loggedTime(i.issue),
       side(logButton(i.title, { issue: i.issue, jobType: jobOf(i) })));
   }
 
