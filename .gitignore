@@ -1,0 +1,6 @@
+# Holds your Jira and Tempo tokens
+config.json
+node_modules/
+
+# Settings for one person only
+.claude/settings.local.json

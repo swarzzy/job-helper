@@ -1,0 +1,41 @@
+// npm start          the real thing, on http://localhost:5178
+// npm run fake       sample data, no tokens needed, on http://localhost:5179
+// npm run fake:setup sample data, starting at the setup screen
+
+import { readFile, writeFile } from 'node:fs/promises';
+import { createApp } from './lib/app.js';
+
+const fake = process.argv.includes('--fake');
+const port = Number(process.env.PORT) || (fake ? 5179 : 5178);
+const file = new URL('./config.json', import.meta.url);
+
+let options;
+if (fake) {
+  const { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } = await import('./fake/fake-api.js');
+  const base = await createFakeApi({ delayMs: 600 }).start();
+  const sample = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN };
+  const empty = process.argv.includes('--setup');
+  // Sample mode never reads or writes config.json.
+  options = { fixedBases: { jira: base, tempo: base }, store: { load: async () => (empty ? null : sample), save: async () => {} } };
+  if (empty) console.log(`Setup values: sample.atlassian.net, ${FAKE_EMAIL}, ${FAKE_JIRA_TOKEN}, ${FAKE_TEMPO_TOKEN}`);
+} else {
+  options = {
+    store: {
+      load: async () => {
+        try { return JSON.parse(await readFile(file, 'utf8')); } catch (e) {
+          if (e.code === 'ENOENT') return null;
+          throw e;
+        }
+      },
+      save: (c) => writeFile(file, JSON.stringify(c, null, 2)),
+    },
+  };
+}
+
+try {
+  const app = await createApp(options);
+  console.log(`Jobs${fake ? ' (sample data)' : ''}: ${await app.start(port)}`);
+} catch (e) {
+  console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Is the app already running?` : e);
+  process.exit(1);
+}

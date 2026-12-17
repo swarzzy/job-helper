@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jobs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23111214'/%3E%3Cpath d='M8 4v4.2l2.6 1.6' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/theme.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="nav">
+      <button id="prev" class="icon" aria-label="Previous week" title="Previous week (←)">‹</button>
+      <button id="next" class="icon" aria-label="Next week" title="Next week (→)">›</button>
+      <button id="this-week">This week</button>
+      <h1 id="title"></h1>
+    </div>
+    <span id="sample" class="sample" hidden>Sample data</span>
+    <div class="total" id="total"></div>
+    <div class="nav">
+      <button id="reload" title="Reload this week (R)">Reload</button>
+      <button id="open-settings">Settings</button>
+      <button id="theme" class="icon">
+        <svg class="type-icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+        <svg class="type-icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+      </button>
+      <button id="new" class="primary" title="Log time for today (N)">Log time</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="board" class="board"></div>
+    <div id="board-busy" class="busy" hidden>
+      <div class="busy-box" role="status"></div>
+    </div>
+  </main>
+
+  <dialog id="entry" aria-labelledby="entry-title">
+    <form method="dialog" novalidate>
+      <h2 id="entry-title"></h2>
+      <fieldset id="entry-fields">
+        <section class="picker" id="picker">
+          <label for="search">Work item</label>
+          <input id="search" type="search" placeholder="Search by key or title" autocomplete="off">
+          <div class="list-bar">
+            <div class="tabs" id="tabs">
+              <button type="button" data-tab="recent">Recent</button>
+              <button type="button" data-tab="interacted" title="Opened or changed by you in Jira on the date of this entry">Interacted</button>
+              <button type="button" data-tab="assigned" title="Open work items assigned to you">Assigned</button>
+            </div>
+            <select id="project" aria-label="Filter by project"><option value="">All projects</option></select>
+          </div>
+          <div class="issues" id="issues"></div>
+        </section>
+        <section class="fields">
+          <div class="chosen" id="chosen"></div>
+          <div class="row">
+            <label>Date <input id="date" type="date" required></label>
+            <label>Time spent <input id="duration" placeholder="1h 30m" autocomplete="off" aria-describedby="duration-hint"></label>
+          </div>
+          <p class="hint" id="duration-hint"></p>
+          <label>Description <textarea id="description" rows="3"></textarea></label>
+          <div id="attributes"></div>
+        </section>
+      </fieldset>
+      <p class="message" id="entry-message" role="alert"></p>
+      <footer id="entry-actions">
+        <button type="button" id="delete" class="danger">Delete</button>
+        <button type="button" id="duplicate">Duplicate</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancel">Cancel</button>
+        <button type="button" id="save-another">Save and add another</button>
+        <button type="submit" id="save" class="primary" title="Ctrl+Enter">Save</button>
+      </footer>
+      <footer id="delete-confirm" hidden>
+        <strong>Delete this entry from Tempo?</strong>
+        <span class="spacer"></span>
+        <button type="button" id="delete-no">Keep it</button>
+        <button type="button" id="delete-yes" class="danger solid">Delete entry</button>
+      </footer>
+    </form>
+    <div class="busy" hidden><div class="busy-box" role="status"></div></div>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog" novalidate>
+      <h2 id="settings-title"></h2>
+      <section id="display">
+        <h3>Display</h3>
+        <label class="check"><input id="color-keys" type="checkbox"> <span>Colour task keys by project</span></label>
+        <h3>Connection</h3>
+      </section>
+      <fieldset id="settings-fields" class="stack">
+        <label>Jira address <input id="jira-url" placeholder="your-company.atlassian.net" autocomplete="off"></label>
+        <label>Jira email <input id="email" type="email" autocomplete="off"></label>
+        <label>Jira API token <input id="jira-token" type="password" autocomplete="off"></label>
+        <p class="hint">Create one at id.atlassian.com, under Security, API tokens.</p>
+        <label>Tempo API token <input id="tempo-token" type="password" autocomplete="off"></label>
+        <p class="hint">In Jira, open Tempo, then Settings, API integration. It needs to view and manage worklogs, and view work attributes and schedules.</p>
+        <label>Tempo region
+          <select id="region">
+            <option value="global">Automatic</option>
+            <option value="eu">Europe</option>
+            <option value="us">Americas</option>
+          </select>
+        </label>
+        <p class="hint">Both tokens are saved as plain text in config.json in this app's folder, and are sent only to Jira and Tempo.</p>
+      </fieldset>
+      <p class="message" id="settings-message" role="alert"></p>
+      <footer>
+        <span class="spacer"></span>
+        <button type="button" id="settings-cancel">Cancel</button>
+        <button type="submit" class="primary">Check and save</button>
+      </footer>
+    </form>
+    <div class="busy" hidden><div class="busy-box" role="status"></div></div>
+  </dialog>
+</body>
+</html>

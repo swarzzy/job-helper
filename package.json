@@ -1,0 +1,13 @@
+{
+  "name": "jobs-tool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "fake": "node server.js --fake",
+    "fake:setup": "node server.js --fake --setup",
+    "test": "node --test test/*.test.js"
+  }
+}
