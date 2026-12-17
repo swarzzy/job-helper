@@ -49,7 +49,7 @@ Click **Dashboard** to see a whole day on one page. It opens on today; use the a
 **+ Log** opens the entry window with what is known already filled in:
 - The task, if a pull request or event names one, such as `ABC-123`. For an event this can also be in the description, if it names only one task.
 - The job type for pull requests: **Coding** for your own, **Validation** for those you reviewed.
-- The length of an event.
+- The length and title of an event.
 
 The circle on a Jira task shows who it is assigned to.
 

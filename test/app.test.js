@@ -1,8 +1,9 @@
 import test from 'node:test';
+import http from 'node:http';
 import assert from 'node:assert/strict';
 import { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } from '../fake/fake-api.js';
 import { createApp } from '../lib/app.js';
-import { parseDuration, formatDuration, mondayOf, addDays, nextStart } from '../public/time.js';
+import { parseDuration, formatDuration, mondayOf, addDays, isDate, nextStart } from '../public/time.js';
 import { pickColor, mainHue } from '../public/colors.js';
 
 const SETTINGS = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN };
@@ -57,6 +58,7 @@ test('weeks and start times', () => {
   assert.equal(mondayOf('2026-12-20'), '2026-12-14');
   assert.equal(mondayOf('2026-12-14'), '2026-12-14');
   assert.equal(addDays('2026-12-28', 7), '2027-01-04');
+  assert.deepEqual(['2026-02-28', '2028-02-29', '2026-02-31', '2026-13-01', 'soon', null, undefined].map(isDate), [true, true, false, false, false, false, false]);
   assert.equal(nextStart([]), '08:00');
   assert.equal(nextStart([{ start: '08:00', seconds: 5400 }]), '09:30');
   assert.equal(nextStart([{ start: '23:00', seconds: 7200 }]), '23:59');
@@ -79,6 +81,23 @@ test('log, read, edit and delete an entry', async (t) => {
   assert.equal((await call('DELETE', `entries/${made.body.id}`)).status, 200);
   week = (await call('GET', 'week?from=2026-03-02&to=2026-03-08')).body;
   assert.equal(week.entries.length, 0);
+});
+
+test('a description survives arriving in pieces', async (t) => {
+  const { url } = await setup(t);
+  const bytes = Buffer.from(JSON.stringify({ ...ENTRY, description: 'Привет' }));
+  const middle = bytes.indexOf(Buffer.from('р')) + 1; // inside a letter
+  const answer = await new Promise((resolve, reject) => {
+    const req = http.request(`${url}/api/entries`, { method: 'POST', headers: { 'content-type': 'application/json' } }, async (res) => {
+      let text = '';
+      for await (const c of res.setEncoding('utf8')) text += c;
+      resolve(JSON.parse(text));
+    }).on('error', reject);
+    req.setNoDelay(true);
+    req.write(bytes.subarray(0, middle));
+    setTimeout(() => req.end(bytes.subarray(middle)), 50);
+  });
+  assert.equal(answer.description, 'Привет');
 });
 
 test('editing keeps hidden attributes and a custom billable amount', async (t) => {

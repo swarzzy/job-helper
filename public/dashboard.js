@@ -85,7 +85,7 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
       h('span', { className: 'item-text' },
         h('span', { className: 'item-top' }, i.issue ? keyLabel(i.issue) : null, h('span', { className: 'rest', textContent: `${i.name}, you ${i.did.join(' and ')}`, title: `${i.name}, ${i.state}` })),
         link({ className: 'name', href: i.url, textContent: i.title, title: i.title })),
-      side(logButton(i.title, { issue: i.issue, description: i.title, jobType: jobOf(i) })));
+      side(logButton(i.title, { issue: i.issue, jobType: jobOf(i) })));
   }
 
   // 'over', 'now', 'next' or 'later'

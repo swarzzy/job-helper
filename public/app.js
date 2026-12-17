@@ -1,4 +1,4 @@
-import { parseDuration, formatDuration, addDays, mondayOf, formatDate, today, nextStart } from '/time.js';
+import { parseDuration, formatDuration, addDays, mondayOf, formatDate, isDate, today, nextStart } from '/time.js';
 import { learnColors, projectOf } from '/colors.js';
 import { createDashboard } from '/dashboard.js';
 import { $, h, request, spinner, projectIcon, keyLabel, setBusy, isBusy, say } from '/dom.js';
@@ -19,6 +19,7 @@ let week = mondayOf(today());
 let data = null; // what is on screen: { user, attributes, required, entries }
 let loading = false;
 let loadedAt = 0;
+let drawnOn = null; // the date that was marked as today
 let view = 'week'; // or 'dashboard', which shows one day out of the same week
 let day = today(); // the day on the dashboard
 const STALE_MS = 10 * 60 * 1000;
@@ -32,9 +33,10 @@ const weekName = (monday) => {
 const sum = (entries) => entries.reduce((n, e) => n + e.seconds, 0);
 const onDay = (date) => (data?.entries ?? []).filter((e) => e.date === date).sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id);
 
+const allowHeader = (on) => { for (const id of ['prev', 'next', 'this-week', 'reload', 'open-settings', 'to-week', 'to-dashboard']) $(id).disabled = !on; };
 function setLoading(on) {
   loading = on;
-  for (const id of ['prev', 'next', 'this-week', 'reload', 'open-settings', 'to-week', 'to-dashboard']) $(id).disabled = on;
+  allowHeader(!on);
   allowEntries(!on && !!data);
   if (!on) queueMicrotask(followAddress); // it may have changed meanwhile
 }
@@ -218,6 +220,7 @@ const renderDay = () => { if (hasDay()) $('today').replaceChildren(daySection(da
 
 // Draws what came from Tempo in both views, so that switching takes no time.
 function render() {
+  drawnOn = today();
   renderHeader();
   const days = weekDays(week);
   $('board').replaceChildren(...days.map(daySection));
@@ -243,7 +246,7 @@ function followAddress() {
   if (loading || !status?.configured) return;
   const [, name, date] = /^#(dashboard)(?:\/(\d{4}-\d\d-\d\d))?$/.exec(location.hash) ?? [];
   const wanted = name ?? 'week';
-  const wantedDay = date && !Number.isNaN(Date.parse(date)) ? date : today();
+  const wantedDay = isDate(date) ? date : today();
   if (wanted === view && (view === 'week' || wantedDay === day)) return;
   view = wanted;
   day = wantedDay;
@@ -264,7 +267,7 @@ function loadDashboard(withEntries = true) {
 }
 
 // Nothing is going on that a reload could disturb.
-const idle = () => !document.hidden && !loading && !document.querySelector('dialog[open]');
+const idle = () => !document.hidden && !loading && !dragged && !document.querySelector('dialog[open]');
 
 // Esc must not close a dialog in the middle of saving. Chrome lets a second Esc
 // past a 'cancel' handler, so closedBy does the work; the key handler covers
@@ -478,7 +481,8 @@ async function save(another) {
   const visible = result.date >= week && result.date <= addDays(week, 6);
   if (visible) data.entries.push(result);
   // Also when the lists are still on their way: they may have been read before this was saved.
-  lists?.promise.then((l) => { l.recent = [result.issue, ...l.recent.filter((i) => i.id !== result.issue.id)]; }, () => {});
+  if (result.issue.key.startsWith('#')) lists = null; // its title did not load: ask again
+  else lists?.promise.then((l) => { l.recent = [result.issue, ...l.recent.filter((i) => i.id !== result.issue.id)]; }, () => {});
   render();
 
   if (!another) {
@@ -541,6 +545,7 @@ $('tabs').onclick = (e) => {
   showList();
 };
 $('picker').addEventListener('keydown', (e) => {
+  if (e.target === $('project')) return; // the arrows choose a project there
   const items = [...$('issues').querySelectorAll('button[data-id]')];
   const at = items.indexOf(document.activeElement);
   if (e.key === 'Enter' && e.target === $('search') && !e.ctrlKey) {
@@ -605,7 +610,12 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
       jiraUrl: $('jira-url').value, email: $('email').value, region: $('region').value,
       jiraToken: $('jira-token').value, tempoToken: $('tempo-token').value,
     });
+    const before = status;
     status = await request('GET', 'status');
+    if (before.jiraUrl !== status.jiraUrl || before.email !== status.email) { // nothing of the other account stays
+      data = null;
+      for (const id of ['board', 'today', 'total']) $(id).replaceChildren();
+    }
     setBusy($('settings'), '');
     $('settings').close();
     lists = null;
@@ -633,14 +643,19 @@ $('reload').onclick = () => { lists = null; if (view === 'dashboard') loadDashbo
 $('to-dashboard').onclick = () => { location.hash = 'dashboard'; };
 $('to-week').onclick = () => { location.hash = ''; };
 window.addEventListener('hashchange', followAddress);
+// The page may stay open past midnight.
+const markToday = () => { if (data && drawnOn !== today()) render(); };
 // Back after a while: have fresh lists ready again. The dashboard is about now, so it loads anew.
 document.addEventListener('visibilitychange', () => {
   if (!idle() || !data) return;
+  markToday();
   if (view === 'dashboard' && day === today() && Date.now() - loadedAt > STALE_MS) loadDashboard();
   else prepare();
 });
 setInterval(() => {
-  if (view !== 'dashboard' || !idle()) return;
+  if (!idle()) return;
+  markToday();
+  if (view !== 'dashboard') return;
   followAddress(); // without a date it means today, which may have changed at midnight
   dashboard.tick();
 }, 30000);
@@ -652,6 +667,8 @@ document.addEventListener('keydown', (e) => {
   if (button && !$(button).closest('[hidden]')) { e.preventDefault(); $(button).click(); }
 });
 
+allowHeader(false); // until it is known who is connected
+allowEntries(false);
 try {
   $('title').textContent = weekName(week);
   status = await request('GET', 'status');

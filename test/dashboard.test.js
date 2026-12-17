@@ -181,3 +181,21 @@ test('calendar: only Google addresses are accepted', () => {
   assert.equal(calendarAddress(`${FAKE_CALENDAR}?x=1`), FAKE_CALENDAR);
   for (const bad of ['', 'nope', FAKE_CALENDAR.replace('https', 'http'), 'https://calendar.google.com@evil.example/calendar/ical/a/b/basic.ics', 'https://calendar.google.com/other']) assert.throws(() => calendarAddress(bad), /not a calendar address/);
 });
+
+test('a task that was moved to another project is found by its old key, and asked for once', async (t) => {
+  const { fake, call } = await setup(t, { ...SETTINGS, calendarAddress: FAKE_CALENDAR });
+  fake.state.moved = { 'OLD-7': 1005 };
+  const day = today().replaceAll('-', '');
+  fake.state.calendar = () => ['BEGIN:VCALENDAR', ...['OLD-7: flicker', 'DEMO-101: basket', 'ISO-27001 audit'].flatMap((title, i) => ['BEGIN:VEVENT', `UID:${i}`, `SUMMARY:${title}`, `DTSTART:${day}T1${i}0000`, `DTEND:${day}T1${i}3000`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+  const keys = async () => (await call('GET', `calendar?date=${today()}`)).body.events.map((e) => e.issue?.key ?? null);
+  assert.deepEqual(await keys(), ['DEMO-105', 'DEMO-101', null]);
+  fake.state.log.length = 0;
+  assert.deepEqual(await keys(), ['DEMO-105', 'DEMO-101', null]);
+  assert.ok(!fake.state.log.some((r) => r.body?.issueIdsOrKeys?.includes('OLD-7')));
+});
+
+test('join links from a formatted description are usable', () => {
+  const from = Date.UTC(2026, 2, 4);
+  const text = file(['UID:1', 'DTSTART:20260304T090000Z', 'DTEND:20260304T100000Z', 'SUMMARY:Call', 'DESCRIPTION:<a href="https://example.zoom.us/j/1?from=addon&amp;pwd=abc">Join</a>']);
+  assert.equal(eventsBetween(text, from, from + 864e5)[0].join, 'https://example.zoom.us/j/1?from=addon&pwd=abc');
+});

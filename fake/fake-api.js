@@ -44,7 +44,7 @@ const UPDATE = {
 };
 
 export function createFakeApi({ delayMs = 0, seed = true } = {}) {
-  const state = { delayMs, failNext: null, log: [], worklogs: new Map(), nextId: 5000, views: [], changes: [], // views and changes: [issue id, date]
+  const state = { delayMs, failNext: null, log: [], worklogs: new Map(), nextId: 5000, moved: {}, views: [], changes: [], // moved: { old key: issue id }, views and changes: [issue id, date]
     github: githubAnswer, calendar: calendarFile, activity: seed ? jiraActivity(ME) : {} };
   if (seed) {
     const day = localToday();
@@ -249,7 +249,7 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
       }
       if (method === 'POST' && p === '/rest/api/3/issue/bulkfetch') {
         const wanted = body.issueIdsOrKeys.map((x) => String(x).toUpperCase());
-        const found = ISSUES.filter((r) => wanted.includes(String(r[0])) || wanted.includes(r[1]));
+        const found = ISSUES.filter((r) => wanted.includes(String(r[0])) || wanted.includes(r[1]) || wanted.some((w) => state.moved[w] === r[0]));
         return [200, { issues: found.map(issueView), issueErrors: [] }];
       }
       if (method === 'POST' && p === '/rest/api/3/search/jql') return [200, { issues: searchJql(body.jql, body.fields), isLast: true }];

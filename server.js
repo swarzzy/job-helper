@@ -10,6 +10,13 @@ const port = Number(process.env.PORT) || (fake ? 5179 : 5178);
 const file = new URL('./config.json', import.meta.url);
 const keptFile = new URL('./cache.json', import.meta.url); // task titles and such; safe to delete
 
+// Written next to the file first, so a crash halfway leaves the old one whole.
+async function replace(target, text) {
+  const part = new URL(`${target.href}.${process.pid}`);
+  await writeFile(part, text);
+  await rename(part, target);
+}
+
 let options;
 if (fake) {
   const { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } = await import('./fake/fake-api.js');
@@ -29,11 +36,10 @@ if (fake) {
           throw e;
         }
       },
-      save: (c) => writeFile(file, JSON.stringify(c, null, 2)),
+      save: (c) => replace(file, JSON.stringify(c, null, 2)),
       loadKept: async () => { try { return JSON.parse(await readFile(keptFile, 'utf8')); } catch { return null; } },
       saveKept: async (kept) => {
-        const part = new URL(`./cache.json.${process.pid}`, import.meta.url);
-        try { await writeFile(part, JSON.stringify(kept)); await rename(part, keptFile); } catch (e) { console.warn(`Could not save cache.json: ${e.message}`); }
+        try { await replace(keptFile, JSON.stringify(kept)); } catch (e) { console.warn(`Could not save cache.json: ${e.message}`); }
       },
     },
   };

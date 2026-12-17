@@ -21,6 +21,8 @@ export function formatDuration(seconds) {
   return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(' ') || '0h';
 }
 
+// Also refuses days that do not exist, which Date.parse would move to the next month.
+export const isDate = (s) => /^\d{4}-\d\d-\d\d$/.test(s ?? '') && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 const utc = (s) => new Date(`${s}T00:00:00Z`);
 export const addDays = (s, n) => { const d = utc(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const mondayOf = (s) => addDays(s, -((utc(s).getUTCDay() + 6) % 7));
