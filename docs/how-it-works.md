@@ -14,7 +14,8 @@ The page never calls any of them itself, because that would put the tokens in th
 
 | File | Purpose |
 |---|---|
-| `server.js` | Starts the app, in real or sample mode. Reads and writes `config.json` and `cache.json` |
+| `server.js` | Starts the app, in real or sample mode, on the first free port |
+| `lib/store.js` | Keeps the settings in `%APPDATA%\jobs-tool`: `settings.json` in plain text, the tokens and calendar address in `keys.dat`, encrypted with DPAPI through PowerShell |
 | `lib/app.js` | Web server: page files, routes, input checks |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
 | `lib/github.js` | Pull requests and issues the user worked on |
@@ -139,7 +140,7 @@ The choice is stored in the browser, along with the theme and the on/off setting
 
 ## Sample mode
 
-`npm run fake` starts an imitation of all four services that rejects the same mistakes the real ones do. It never reads or writes `config.json` or `cache.json`, and everything is forgotten when it stops.
+`npm run fake` starts an imitation of all four services that rejects the same mistakes the real ones do. It never reads or writes the stored settings, and everything is forgotten when it stops.
 
 Put a word in the description to see how the page reacts:
 

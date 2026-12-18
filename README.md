@@ -99,11 +99,17 @@ Google may take a while to show changed events at this address.
 
 ## Your tokens
 
-They are stored **as plain text** in `config.json` in this folder, and so is the calendar address, which lets anyone who has it read your calendar. That file is ignored by git; do not share it. Each is sent only to the service it belongs to, and never back to the page. The server accepts connections only from this computer.
+Settings are kept in `%APPDATA%\jobs-tool`, in two files:
+- `settings.json`: the Jira address, email and Tempo region. Nothing secret.
+- `keys.dat`: the tokens and the calendar address, which lets anyone who has it read your calendar. It is encrypted with Windows' DPAPI, so only your Windows account on this computer can read it. A copy, a backup or a synced folder shows nothing. Programs running under your account can still read it, as they can read your browser's sign-ins.
 
-Titles of tasks you have seen are kept in `cache.json`, so weeks open faster. It is ignored by git too, holds no tokens, and is safe to delete. What the dashboard's cards last showed is kept in your browser, in this site's data.
+If the keys cannot be read, for example after moving to another computer, the app asks for them again. On Linux and macOS the folder is `~/.config/jobs-tool`, and the keys are plain JSON in `keys.json`, readable only by you.
 
-To disconnect, stop the app, delete `config.json` and `cache.json`, clear this site's data in your browser, and revoke the tokens where you created them. The calendar address can be reset in Google Calendar.
+Each key is sent only to the service it belongs to, and never back to the page. The server accepts connections only from this computer.
+
+Titles of tasks you have seen are kept in `cache.json` in the same folder, so weeks open faster. It holds no tokens and is safe to delete. What the dashboard's cards last showed is kept in your browser, in this site's data.
+
+To disconnect, stop the app, delete the `%APPDATA%\jobs-tool` folder, clear this site's data in your browser, and revoke the tokens where you created them. The calendar address can be reset in Google Calendar.
 
 ## Good to know
 

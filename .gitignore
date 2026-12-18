@@ -1,8 +1,7 @@
-# Holds your Jira and Tempo tokens
+# Where earlier versions kept the tokens and task titles
 config.json
 config.json.*
 
-# Remembered task titles
 cache.json
 cache.json.*
 
