@@ -93,7 +93,7 @@ test('tasks come with their assignee, whose photo loads on its own', async (t) =
   fake.state.views.push([1001, '2026-03-04'], [1005, '2026-03-04'], [1006, '2026-03-04']);
   const { issues } = (await call('GET', 'interacted?date=2026-03-04')).body;
   assert.deepEqual(issues.map((i) => [i.key, i.assignee?.name ?? null]).sort(), [['DEMO-101', 'Sam Sample'], ['DEMO-105', 'Alex Example'], ['OPS-12', null]]);
-  const photo = (key) => fetch(url + issues.find((i) => i.key === key).assignee.photo);
+  const photo = (key) => fetch(url + "/" + issues.find((i) => i.key === key).assignee.photo);
   assert.equal((await photo('DEMO-101')).headers.get('content-type'), 'image/svg+xml');
   assert.equal((await photo('DEMO-105')).status, 404);
   const { items } = (await call('GET', `notifications?from=${YESTERDAY}&to=${today()}`)).body;

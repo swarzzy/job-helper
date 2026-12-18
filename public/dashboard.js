@@ -2,11 +2,11 @@
 // and shows its own errors. A day that was opened before shows its last lists at
 // once, while fresh ones are fetched. None of the cards changes size.
 
-import { learnColors } from '/colors.js';
-import { $, h, request, projectIcon, assigneePhoto, keyLabel } from '/dom.js';
-import { sign } from '/icons.js';
-import { forget, keeper, keepFor, recall } from '/saved.js';
-import { addDays, formatDate, formatDuration, today } from '/time.js';
+import { learnColors } from './colors.js';
+import { $, h, request, projectIcon, assigneePhoto, keyLabel } from './dom.js';
+import { sign } from './icons.js';
+import { forget, keeper, keepFor, recall } from './saved.js';
+import { addDays, formatDate, formatDuration, today } from './time.js';
 
 const SERVICES = {
   github: {

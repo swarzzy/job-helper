@@ -1,8 +1,8 @@
-import { parseDuration, formatDuration, addDays, mondayOf, formatDate, isDate, today, nextStart } from '/time.js';
-import { learnColors, projectOf } from '/colors.js';
-import { createDashboard } from '/dashboard.js';
-import { $, h, request, spinner, projectIcon, keyLabel, setBusy, isBusy, say } from '/dom.js';
-import { jobTypeIcon, jobTypeTone, dayIcon } from '/icons.js';
+import { parseDuration, formatDuration, addDays, mondayOf, formatDate, isDate, today, nextStart } from './time.js';
+import { learnColors, projectOf } from './colors.js';
+import { createDashboard } from './dashboard.js';
+import { $, h, request, spinner, projectIcon, keyLabel, setBusy, isBusy, say } from './dom.js';
+import { jobTypeIcon, jobTypeTone, dayIcon } from './icons.js';
 
 // Something asked for once, for everyone who turns out to need it. `now` is filled in when it is here.
 function ask(path) {

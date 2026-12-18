@@ -1,6 +1,6 @@
 // Building blocks shared by the parts of the page.
 
-import { projectColor } from '/colors.js';
+import { projectColor } from './colors.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -22,7 +22,7 @@ class RequestError extends Error {
 export async function request(method, path, body) {
   let res, data;
   try {
-    res = await fetch(`/api/${path}`, {
+    res = await fetch(`api/${path}`, {
       method,
       headers: method === 'GET' ? {} : { 'content-type': 'application/json' },
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),

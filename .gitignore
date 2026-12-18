@@ -16,3 +16,4 @@ tray/jobs.ico
 
 # Settings for one person only
 .claude/settings.local.json
+_site/

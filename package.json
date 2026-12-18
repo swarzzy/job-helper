@@ -5,13 +5,23 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "keywords": ["tempo", "jira", "worklog", "timesheet", "time-tracking"],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "tempo",
+    "jira",
+    "worklog",
+    "timesheet",
+    "time-tracking"
+  ],
   "scripts": {
     "start": "node server.js",
     "app": "node tray/build.mjs",
     "fake": "node server.js --fake",
     "fake:setup": "node server.js --fake --setup",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "demo": "node demo/serve.mjs",
+    "demo:build": "node demo/build.mjs"
   }
 }

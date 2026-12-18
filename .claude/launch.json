@@ -1,7 +1,32 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "fake", "runtimeExecutable": "node", "runtimeArgs": ["server.js", "--fake"], "port": 5179 },
-    { "name": "fake-setup", "runtimeExecutable": "node", "runtimeArgs": ["server.js", "--fake", "--setup"], "port": 5179 }
+    {
+      "name": "fake",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js",
+        "--fake"
+      ],
+      "port": 5179
+    },
+    {
+      "name": "fake-setup",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js",
+        "--fake",
+        "--setup"
+      ],
+      "port": 5179
+    },
+    {
+      "name": "demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "demo/serve.mjs"
+      ],
+      "port": 5190
+    }
   ]
 }

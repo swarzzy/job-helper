@@ -2,6 +2,8 @@
 
 A bloat-free, fast frontend for the [Tempo](https://www.tempo.io/) API in Jira Cloud. It runs locally with your own API tokens and needs only Node.js: no dependencies, no build step.
 
+**[Try the demo](https://swarzzy.github.io/job-helper/)** with sample data, right in your browser.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/week-dark.png">
   <img src="docs/screenshots/week-light.png" alt="The week view">
@@ -77,6 +79,7 @@ Kept in `%APPDATA%\jobs-tool` (`~/.config/jobs-tool` elsewhere). Tokens and the 
 ```sh
 npm test             # against the fake services only
 npm run fake:setup   # sample data, from the setup screen
+npm run demo         # the browser-only demo, at http://localhost:5190/demo/
 ```
 
 `PORT` sets an exact port. See [docs/how-it-works.md](docs/how-it-works.md) for the design and API details.

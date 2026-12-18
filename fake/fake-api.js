@@ -6,7 +6,6 @@
 //   "fail" -> 400, as if the period were closed
 //   "slow" -> the request takes 8 seconds
 
-import http from 'node:http';
 import { calendarFile, FAKE_CALENDAR, FAKE_GITHUB_TOKEN, githubAnswer, jiraActivity } from './fake-services.js';
 
 export const FAKE_JIRA_TOKEN = 'fake-jira';
@@ -227,7 +226,7 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
     }
 
     if (p.startsWith('/rest/api/3/')) {
-      const expected = `Basic ${Buffer.from(`${FAKE_EMAIL}:${FAKE_JIRA_TOKEN}`).toString('base64')}`;
+      const expected = `Basic ${btoa(`${FAKE_EMAIL}:${FAKE_JIRA_TOKEN}`)}`;
       if (headers.authorization !== expected) return [401, 'Client must be authenticated to access this resource.', 'text/plain'];
       if (method === 'GET' && p === '/rest/api/3/myself') return [200, { accountId: ME, displayName: 'Sam Sample', emailAddress: FAKE_EMAIL }];
       if (method === 'GET' && p.startsWith('/rest/api/3/universal_avatar/view/type/project/avatar/')) {
@@ -257,38 +256,41 @@ export function createFakeApi({ delayMs = 0, seed = true } = {}) {
     return [404, { errorMessages: [`No such endpoint: ${method} ${p}`], errors: {} }];
   }
 
-  const server = http.createServer(async (req, res) => {
-    const chunks = [];
-    for await (const c of req) chunks.push(c);
-    const text = Buffer.concat(chunks).toString();
-    const body = text ? JSON.parse(text) : null;
-    const url = new URL(req.url, 'http://fake');
-    state.log.push({ method: req.method, path: url.pathname, body });
-
+  // One request, with the delays and planned failures. Returns { status, out, type }, or { drop: true }
+  // for a connection that breaks. The local server and the demo page both answer with it.
+  async function respond(method, url, headers, body) {
+    state.log.push({ method, path: url.pathname, body });
     const wait = /\bslow\b/i.test(body?.description ?? '') ? 8000
       : url.pathname.includes('/avatar/') ? state.delayMs * 3 : state.delayMs; // icons arrive visibly later
     if (wait) await new Promise((r) => setTimeout(r, wait));
 
-    let [status, out, type] = [];
     // failNext: one planned failure, or a list of them; each is used once.
     const planned = [state.failNext ?? []].flat();
-    const failure = planned.find((f) => url.pathname.startsWith(f.path ?? '/') && req.method === (f.method ?? req.method));
-    if (failure) {
-      const { afterSaving } = failure;
-      ({ status, body: out } = failure);
-      state.failNext = planned.filter((f) => f !== failure);
-      if (afterSaving) handle(req.method, url, req.headers, body);
-      if (status === 'drop') return res.destroy();
-    } else {
-      [status, out, type] = handle(req.method, url, req.headers, body);
+    const failure = planned.find((f) => url.pathname.startsWith(f.path ?? '/') && method === (f.method ?? method));
+    if (!failure) {
+      const [status, out, type] = handle(method, url, headers, body);
+      return { status, out, type };
     }
-    res.writeHead(status, { 'content-type': type ?? 'application/json' });
-    res.end(out === undefined ? undefined : typeof out === 'string' ? out : JSON.stringify(out));
-  });
+    state.failNext = planned.filter((f) => f !== failure);
+    if (failure.afterSaving) handle(method, url, headers, body);
+    return failure.status === 'drop' ? { drop: true } : { status: failure.status, out: failure.body };
+  }
 
+  let server;
   return {
     state,
+    respond,
     async start(port = 0) {
+      const http = await import('node:http'); // only here, so the demo page can load this file
+      server = http.createServer(async (req, res) => {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const text = Buffer.concat(chunks).toString();
+        const { status, out, type, drop } = await respond(req.method, new URL(req.url, 'http://fake'), req.headers, text ? JSON.parse(text) : null);
+        if (drop) return res.destroy();
+        res.writeHead(status, { 'content-type': type ?? 'application/json' });
+        res.end(out === undefined ? undefined : typeof out === 'string' ? out : JSON.stringify(out));
+      });
       await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
       state.base = `http://127.0.0.1:${server.address().port}`;
       return state.base;

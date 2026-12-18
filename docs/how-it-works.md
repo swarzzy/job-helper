@@ -3,7 +3,7 @@
 ```
 browser page  ->  local server (127.0.0.1)  ->  Tempo API v4
  public/           server.js, lib/app.js        Jira Cloud API v3
-                   lib/api.js
+                   lib/handler.js, lib/api.js
                    lib/github.js               GitHub GraphQL API      (optional)
                    lib/calendar.js             Google Calendar file    (optional)
 ```
@@ -16,7 +16,8 @@ The page never calls any of them itself, because that would put the tokens in th
 |---|---|
 | `server.js` | Starts the app, in real or sample mode, on the first free port |
 | `lib/store.js` | Keeps the settings in `%APPDATA%\jobs-tool`: `settings.json` in plain text, the tokens and calendar address in `keys.dat`, encrypted with DPAPI through PowerShell. Elsewhere `~/.config/jobs-tool`, with the keys in `keys.json`, readable only by the user |
-| `lib/app.js` | Web server: page files, routes, input checks |
+| `lib/app.js` | Web server: page files, the checks that keep other websites out |
+| `lib/handler.js` | The JSON API: routes and input checks. Plain JavaScript, so the demo runs it in the browser too |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
 | `lib/github.js` | Pull requests and issues the user worked on, and the user's commits |
 | `lib/calendar.js` | Reads a calendar file, including repeating events and time zones |
@@ -31,11 +32,14 @@ The page never calls any of them itself, because that would put the tokens in th
 | `fake/fake-api.js` | Imitation of Tempo and Jira for sample mode and tests |
 | `fake/fake-services.js` | Imitation of GitHub and Google Calendar, and other people's activity in Jira |
 | `test/*.test.js` | Tests |
+| `demo/demo.js` | The demo page: runs the handler and the fake services in the browser |
+| `demo/sw.js` | The demo's service worker, which passes icon requests to the page |
+| `demo/build.mjs`, `demo/serve.mjs` | Build the demo into `_site/`, and serve it locally |
 | `tray/Jobs.cs` | The Windows tray app: starts the server without a window, reads its address, and opens the page |
 | `tray/build.mjs` | Builds `Jobs.exe` and its icon with the C# compiler that comes with Windows |
 | `tray/Jobs.manifest` | Makes the tray menu sharp on high-DPI screens |
 
-There is no build step and no package to install.
+There is no build step and no package to install. Only the demo is built, by copying files.
 
 ## Rules the page follows
 
@@ -152,3 +156,9 @@ Put a word in the description to see how the page reacts:
 |---|---|
 | `fail` | Tempo refuses the entry |
 | `slow` | Tempo takes 8 seconds to answer |
+
+## Demo
+
+The demo is sample mode without a server, so it can be hosted as plain files: `.github/workflows/pages.yml` publishes it to GitHub Pages on every push to `main`. `npm run demo` builds it into `_site/` and serves it at `http://localhost:5190/demo/`, below a folder as on GitHub Pages.
+
+`demo/demo.js` creates the same handler the local server uses (`lib/handler.js`) and the fake services, then replaces `fetch` in the page: requests for `api/…` go to the handler, and the handler's requests to the services go to the fakes. Images do not use `fetch`, so a service worker (`demo/sw.js`) hands requests for `icon/…` back to the page and returns its answer. Without a service worker, as in some private windows, projects show letters instead of icons. Everything lives in the page and is forgotten on reload. For this, the code shared with the demo uses only what browsers have too: no `Buffer`, `node:crypto` or `unref` outside Node-only files, and paths relative to the page.

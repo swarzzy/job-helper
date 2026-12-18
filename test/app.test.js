@@ -267,7 +267,7 @@ test('what was learned is used after a restart, and renewed in the background', 
   const { body } = await second.call('GET', week);
   assert.equal(body.entries[0].issue.key, 'DEMO-101');
   assert.deepEqual(fake.state.log.map((r) => r.path.split('/')[2]).sort(), ['user-schedule', 'worklogs']);
-  assert.equal((await fetch(second.url + body.entries[0].issue.icon)).status, 200);
+  assert.equal((await fetch(`${second.url}/${body.entries[0].issue.icon}`)).status, 200);
 
   // An old title is shown once, then replaced. The lists wait for the new one.
   const aged = structuredClone(kept);
@@ -305,7 +305,7 @@ test('project icons load on their own, and a missing one is not an error', async
   assert.equal(demo.project, 'Demo Shop');
   assert.equal(asked(), 0); // nothing waited for them
 
-  const [icon] = await Promise.all([fetch(url + demo.icon), fetch(url + demo.icon)]);
+  const [icon] = await Promise.all([fetch(`${url}/${demo.icon}`), fetch(`${url}/${demo.icon}`)]);
   assert.equal(icon.status, 200);
   assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
   assert.match(icon.headers.get('cache-control'), /max-age=\d+/);
@@ -313,7 +313,7 @@ test('project icons load on their own, and a missing one is not an error', async
   assert.match(await icon.text(), /^<svg/);
   assert.equal(asked(), 1); // once, however many ask
 
-  const missing = await fetch(url + ops.icon);
+  const missing = await fetch(`${url}/${ops.icon}`);
   assert.deepEqual([missing.status, missing.headers.get('cache-control')], [404, 'no-store']);
   assert.equal((await fetch(url + '/icon/0123456789abcdef')).status, 404);
 });
