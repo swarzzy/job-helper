@@ -12,7 +12,7 @@ You need [Node.js](https://nodejs.org/) 22 or newer.
 npm start
 ```
 
-Open http://localhost:5178. The first time, it asks for:
+Open http://localhost:5178. If that port is busy, it takes the next free one up to 5188 and prints the address. The first time, it asks for:
 
 | Field | Where to find it |
 |---|---|
@@ -29,6 +29,16 @@ To try it without tokens, run it on made-up data at http://localhost:5179:
 ```powershell
 npm run fake
 ```
+
+**As a tray app on Windows**
+
+```powershell
+npm run app
+```
+
+This builds `Jobs.exe` next to `server.js`, with the C# compiler that comes with Windows. Double-click it: the server starts without a window, the page opens, and a clock icon appears in the tray. Click the icon to open the page. Right-click it to **Restart server**, turn on **Start with Windows**, or **Quit**, which stops the server. If 5178 is busy, for example because `npm start` is running too, it takes the next free port, and the icon opens that one. Theme, colours and filters are kept per address, so they start fresh there. If the server stops by itself, a notification says why.
+
+Keep `Jobs.exe` in this folder. After changing the app's code, choose **Restart server**; after changing `tray/`, quit and run `npm run app` again.
 
 ## Use
 
@@ -109,12 +119,13 @@ npm test
 
 | Command | What it does |
 |---|---|
-| `npm start` | The real thing, port 5178 |
+| `npm start` | The real thing, port 5178 or the next free one |
+| `npm run app` | Builds `Jobs.exe`, the Windows tray app |
 | `npm run fake` | Sample data, port 5179 |
 | `npm run fake:setup` | Sample data, starting at the setup screen |
 | `npm test` | Tests, against the fake API only |
 
-Set `PORT` to use another port. After changing files in `public/`, refresh the page; after changing anything else, restart the app.
+Set `PORT` to use exactly that port. After changing files in `public/`, refresh the page; after changing anything else, restart the app.
 
 See [docs/how-it-works.md](docs/how-it-works.md) for the design and the Tempo and Jira details behind it.
 

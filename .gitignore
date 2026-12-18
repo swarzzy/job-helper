@@ -10,3 +10,7 @@ node_modules/
 
 # Settings for one person only
 .claude/settings.local.json
+
+# Built by npm run app
+Jobs.exe
+tray/jobs.ico

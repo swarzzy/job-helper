@@ -1,4 +1,4 @@
-// npm start          the real thing, on http://localhost:5178
+// npm start          the real thing, on http://localhost:5178, or the next free port up to 5188
 // npm run fake       sample data, no tokens needed, on http://localhost:5179
 // npm run fake:setup sample data, starting at the setup screen
 
@@ -6,7 +6,10 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 import { createApp } from './lib/app.js';
 
 const fake = process.argv.includes('--fake');
-const port = Number(process.env.PORT) || (fake ? 5179 : 5178);
+const fixed = Number(process.env.PORT); // exactly this port, or stop
+// The same order every time, so the page usually lands on the same address and keeps
+// what the browser saved for it (theme, colours, filters). 5179 is for sample data.
+const ports = fixed ? [fixed] : fake ? [5179] : [5178, 5180, 5181, 5182, 5183, 5184, 5185, 5186, 5187, 5188];
 const file = new URL('./config.json', import.meta.url);
 const keptFile = new URL('./cache.json', import.meta.url); // task titles and such; safe to delete
 
@@ -47,8 +50,14 @@ if (fake) {
 
 try {
   const app = await createApp(options);
-  console.log(`Jobs${fake ? ' (sample data)' : ''}: ${await app.start(port)}`);
+  let address;
+  for (const port of ports) {
+    try { address = await app.start(port); break; } catch (e) { if (e.code !== 'EADDRINUSE' || port === ports.at(-1)) throw e; }
+  }
+  if (ports.length > 1 && !address.endsWith(`:${ports[0]}`)) console.log(`Port ${ports[0]} is in use, so this copy uses another one.`);
+  console.log(`Jobs${fake ? ' (sample data)' : ''}: ${address}`); // the tray app reads this line
 } catch (e) {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Is the app already running?` : e);
+  const busy = ports.length > 1 ? `Ports ${ports[0]} and ${ports[1]}–${ports.at(-1)} are all in use.` : `Port ${ports[0]} is already in use.`;
+  console.error(e.code === 'EADDRINUSE' ? `${busy} Is the app already running?` : e);
   process.exit(1);
 }
