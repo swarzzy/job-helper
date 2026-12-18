@@ -18,6 +18,7 @@ const SERVICES = {
 };
 
 const remembered = (key, allowed) => { try { const v = localStorage.getItem(key); return allowed.includes(v) ? v : allowed[0]; } catch { return allowed[0]; } };
+const FRESH = 2 * 60e3; // how long a list fetched in the background is used as it is
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const dateOf = (iso) => { const d = new Date(iso); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString().slice(0, 10); };
@@ -135,7 +136,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
     github: {
       title: 'GitHub', icon: 'branch', tone: 'violet', service: 'github', future: { items: [], commits: [] },
       tabs: { activity: 'Activity', commits: 'Commits' }, tab: remembered('github-tab', ['activity', 'commits']),
-      path: () => (cards.github.tab === 'commits' ? `github?date=${day}&show=commits` : `github?date=${day}`),
+      path: (tab = cards.github.tab) => (tab === 'commits' ? `github?date=${day}&show=commits` : `github?date=${day}`),
       empty: (d) => {
         if (cards.github.tab !== 'commits') return `No work on pull requests or issues ${when()}.`;
         const { repos = 0, branches = 0 } = d?.looked ?? {};
@@ -174,7 +175,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
         c.data = null;
         c.list.replaceChildren();
         setState(c);
-        if (day) load(c);
+        if (day) load(c, { early: true });
       },
     }));
     return h('span', { className: 'tabs', role: 'group', 'aria-label': `${c.title} lists` }, ...buttons);
@@ -182,6 +183,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
 
   for (const [card, c] of Object.entries(cards)) {
     c.run = 0;
+    c.fresh = new Map(); // path -> { answer, at }: asked for lately
     c.data = null;
     c.list = h('div', { className: 'panel-list' });
     c.fetching = h('span', { className: 'fetching', role: 'status', 'aria-label': 'Fetching', title: 'Fetching…', hidden: true }, h('span', { className: 'spinner' }));
@@ -223,7 +225,23 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
     c.list.scrollTop = top;
   }
 
-  async function load(c) {
+  // Asks for a card's list, keeps it, and notes it as fresh.
+  function ask(c, path) {
+    const keep = keeper(path);
+    const answer = request('GET', path).then(async (data) => {
+      keep(data); // even if another day is open by now
+      await learnColors(c.issues(data));
+      return data;
+    });
+    const entry = { answer, at: Date.now() };
+    c.fresh.set(path, entry);
+    answer.catch(() => { if (c.fresh.get(path) === entry) c.fresh.delete(path); });
+    return entry;
+  }
+
+  // `early`: a list asked for in the last minutes will do, such as one fetched in the
+  // background for a tab not open. Opening a day or Reload always asks again.
+  async function load(c, { early = false } = {}) {
     const run = ++c.run;
     if (c.day !== day) { // never show one day's list under another day's name
       c.day = day;
@@ -241,14 +259,10 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
       return draw(c);
     }
     const path = c.path();
-    const keep = keeper(path);
+    const recent = early && c.fresh.get(path);
+    const { answer, at } = recent && Date.now() - recent.at < FRESH ? recent : ask(c, path);
     c.asking?.();
-    setState(c, { fetching: true });
-    const answer = request('GET', path).then(async (data) => {
-      keep(data); // even if another day is open by now
-      await learnColors(c.issues(data));
-      return data;
-    });
+    setState(c, { fetching: true }); // not drawn if the answer is already here
     answer.catch(() => {}); // handled below
     try {
       await ready();
@@ -263,10 +277,19 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
       if (run !== c.run) return;
       const same = !!c.data && JSON.stringify(data) === JSON.stringify(c.data);
       c.data = data;
-      c.savedAt = Date.now();
+      c.savedAt = at;
       c.arrived?.(data);
       if (!same || c.asking) draw(c); // otherwise leave it alone
       setState(c);
+      // Then the card's other tabs, one after another, so the open one goes first.
+      // Opening a day or Reload renews them too; switching tabs only when old.
+      for (const tab of Object.keys(c.tabs ?? {})) {
+        if (tab === c.tab) continue;
+        const other = c.path(tab);
+        const known = c.fresh.get(other);
+        if (!early || !known || Date.now() - known.at >= FRESH) await ask(c, other).answer.catch(() => {}); // tried again when opened
+        if (run !== c.run) return;
+      }
     } catch (e) {
       if (run === c.run) setState(c, { error: e });
     }
@@ -278,6 +301,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
     // After its key changed: what it showed may belong to another account.
     reset(service) {
       forget(`${service}?`);
+      cards[service].fresh.clear();
       cards[service].data = null;
       cards[service].list.replaceChildren();
     },
