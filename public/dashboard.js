@@ -85,7 +85,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
         h('span', { className: 'item-top' }, i.issue ? keyLabel(i.issue) : null, h('span', { className: 'rest', textContent: `${i.name}, you ${i.did.join(' and ')}`, title: `${i.name}, ${i.state}` })),
         link({ className: 'name', href: i.url, textContent: i.title, title: i.title })),
       loggedTime(i.issue),
-      side(logButton(i.title, { issue: i.issue, jobType: jobOf(i) })));
+      side(logButton(i.title, { issue: i.issue, jobType: jobOf(i), description: jobOf(i) === 'Validation' ? 'Code review' : undefined })));
   }
 
   // A commit of that day: on my own work, so time for it is coding.
