@@ -103,7 +103,7 @@ button.view:hover:not(:disabled) { background: color-mix(in srgb, var(--focus) 1
 .pick:hover { background: var(--raised); border-color: var(--line-strong); }
 .pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pick input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
-#theme svg { display: block; margin: auto; width: 18px; height: 18px; }
+#theme svg, #reload svg, #open-settings svg { display: block; margin: auto; width: 18px; height: 18px; } /* icon buttons in the header */
 :root[data-theme=light] #theme .sun, :root[data-theme=dark] #theme .moon { display: none; }
 
 /* Week */
