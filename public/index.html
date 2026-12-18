@@ -165,6 +165,19 @@
             </ul>
             <p>Your company may have to approve the token. Until then, its private repositories stay hidden.</p>
           </details>
+          <label>Other commit emails <input id="commit-emails" type="text" autocomplete="off" spellcheck="false" placeholder="name@laptop.local, other@example.com"></label>
+          <details class="guide">
+            <summary>What it is for</summary>
+            <p>The Commits tab on the dashboard lists the commits GitHub links to your account: those whose author email is one of the emails on your GitHub account. Commits made with any other email are missing.</p>
+            <p>Add such emails here, separated by commas, and their commits count as yours too. For example:</p>
+            <ul>
+              <li>A computer whose git uses another email, such as <code>name@laptop.local</code>.</li>
+              <li>Commits you made from another GitHub account.</li>
+              <li>A colleague whose work you log time for.</li>
+            </ul>
+            <p>To see the email of a repository, run <code>git config user.email</code> in it. If the email is yours and can be verified, adding it in GitHub under <b>Settings, Emails</b> works too, and everywhere on GitHub.</p>
+            <p>Leave it empty if your commits already show.</p>
+          </details>
           <label>Google Calendar secret address <span class="key-field"><input id="calendar-address" type="password" autocomplete="off"><button type="button" id="calendar-remove">Remove</button></span></label>
           <details class="guide">
             <summary>How to find it</summary>

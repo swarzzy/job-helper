@@ -605,6 +605,7 @@ function openSettings(focus) {
     $(id).placeholder = status.configured ? 'Saved. Leave empty to keep it.' : '';
   }
   for (const service of Object.keys(OPTIONAL)) markRemoved(service, false);
+  $('commit-emails').value = (status.commitEmails ?? []).join(', ');
   for (const guide of $('settings').querySelectorAll('.guide')) guide.open = false;
   $('settings-cancel').hidden = !status.configured;
   say('settings-message', '');
@@ -627,10 +628,13 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
   try {
     const optional = (service) => (removing.has(service) ? null : $(OPTIONAL[service]).value);
     const changedKeys = Object.keys(OPTIONAL).filter((s) => removing.has(s) || $(OPTIONAL[s]).value.trim());
+    const emails = $('commit-emails').value;
+    const sameEmails = emails.trim().toLowerCase().split(/[\s,;]+/).filter(Boolean).join() === (status.commitEmails ?? []).join();
+    if (!sameEmails && !changedKeys.includes('github')) changedKeys.push('github'); // the Commits tab changes
     await request('POST', 'settings', {
       jiraUrl: $('jira-url').value, email: $('email').value, region: $('region').value,
       jiraToken: $('jira-token').value, tempoToken: $('tempo-token').value,
-      githubToken: optional('github'), calendarAddress: optional('calendar'),
+      githubToken: optional('github'), calendarAddress: optional('calendar'), commitEmails: emails,
     });
     for (const service of changedKeys) dashboard.reset(service);
     const before = status;

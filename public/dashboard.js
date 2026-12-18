@@ -147,7 +147,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
         const main = commits ? d.commits.map(commitRow) : d.items.map(githubRow);
         const unlinked = commits && !main.length ? d.looked?.unlinked ?? [] : []; // the usual reason for none, but noise beside your own
         const feet = [
-          unlinked.length ? h('p', { className: 'foot', textContent: `${plural(unlinked.reduce((n, u) => n + u.count, 0), 'commit is', 'commits are')} by ${unlinked.map((u) => u.email).join(', ')}, which GitHub links to no account. If that is your email, add it in GitHub under Settings, Emails, and they will show here.` }) : null,
+          unlinked.length ? h('p', { className: 'foot', textContent: `${plural(unlinked.reduce((n, u) => n + u.count, 0), 'commit is', 'commits are')} by ${unlinked.map((u) => u.email).join(', ')}, which GitHub links to no account. If any is yours, add it to Other commit emails in Settings.` }) : null,
           d.partial ? h('p', { className: 'foot', textContent: 'GitHub left something out. The token may lack access to some repositories.' }) : null,
         ].filter(Boolean);
         return main.length ? [...main, ...feet] : feet.length ? [note(cards.github.empty(d)), ...feet] : [];

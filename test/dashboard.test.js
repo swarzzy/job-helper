@@ -121,6 +121,22 @@ test('GitHub commits: mine of that day, on every branch, each once', async (t) =
   assert.deepEqual(before.map((c) => c.id), ['c6']);
 });
 
+test('GitHub commits: emails from Settings count as mine', async (t) => {
+  const { call, saved } = await setup(t, { ...SETTINGS, githubToken: FAKE_GITHUB_TOKEN });
+  const save = (more) => call('POST', 'settings', { ...SETTINGS, ...more });
+  assert.match((await save({ commitEmails: 'sam@laptop.local, not-an-email' })).body.error, /"not-an-email" is not an email/);
+  assert.equal((await save({ commitEmails: ' Sam@Laptop.local;sam@laptop.local ' })).status, 200);
+  assert.deepEqual(saved.at(-1).commitEmails, ['sam@laptop.local']);
+  assert.deepEqual((await call('GET', 'status')).body.commitEmails, ['sam@laptop.local']);
+  const { commits, looked } = (await call('GET', `github?date=${today()}&show=commits`)).body;
+  assert.deepEqual(commits.map((c) => c.id).sort(), ['c1', 'c2', 'c4', 'c7']);
+  assert.deepEqual(looked.unlinked, []);
+  await save({}); // missing keeps them
+  assert.deepEqual(saved.at(-1).commitEmails, ['sam@laptop.local']);
+  await save({ commitEmails: '' }); // empty clears them
+  assert.equal(saved.at(-1).commitEmails, undefined);
+});
+
 test('GitHub and the calendar are saved with the other keys, checked first, and can be removed', async (t) => {
   const { call, saved } = await setup(t);
   const save = (more) => call('POST', 'settings', { ...SETTINGS, ...more });
