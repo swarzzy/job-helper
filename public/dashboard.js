@@ -17,6 +17,8 @@ const SERVICES = {
   },
 };
 
+const remembered = (key, allowed) => { try { const v = localStorage.getItem(key); return allowed.includes(v) ? v : allowed[0]; } catch { return allowed[0]; } };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const dateOf = (iso) => { const d = new Date(iso); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString().slice(0, 10); };
 const link = (props, ...children) => h('a', { target: '_blank', rel: 'noopener noreferrer', ...props }, ...children);
@@ -85,6 +87,17 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
       side(logButton(i.title, { issue: i.issue, jobType: jobOf(i) })));
   }
 
+  // A commit of that day: on my own work, so time for it is coding.
+  function commitRow(c) {
+    const where = `${clock(c.at)}, ${c.repo}, ${c.branches.join(', ')}`;
+    return h('div', { className: 'item' }, sign('commit', 'violet'),
+      h('span', { className: 'item-text' },
+        h('span', { className: 'item-top' }, c.issue ? keyLabel(c.issue) : null, h('span', { className: 'rest', textContent: where, title: where })),
+        link({ className: 'name', href: c.url, textContent: c.title, title: c.title })),
+      loggedTime(c.issue),
+      side(logButton(c.title, { issue: c.issue, jobType: 'Coding' })));
+  }
+
   // 'over', 'now', 'next' or 'later'
   function eventStates(events) {
     const now = Date.now();
@@ -120,9 +133,26 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
       rows: (d) => d.items.map(noticeRow), issues: (d) => d.items.map((n) => n.issue), asking: () => { if (day === today()) startVisit(); }, arrived: (d) => { if (day === today()) markSeen(d.items); },
     },
     github: {
-      title: 'GitHub', icon: 'branch', tone: 'violet', path: () => `github?date=${day}`, future: { items: [] }, service: 'github', empty: () => `No work on pull requests or issues ${when()}.`,
-      rows: (d) => [...d.items.map(githubRow), d.partial ? h('p', { className: 'foot', textContent: 'GitHub left something out. The token may lack access to some repositories.' }) : null].filter(Boolean),
-      issues: (d) => d.items.map((i) => i.issue).filter(Boolean),
+      title: 'GitHub', icon: 'branch', tone: 'violet', service: 'github', future: { items: [], commits: [] },
+      tabs: { activity: 'Activity', commits: 'Commits' }, tab: remembered('github-tab', ['activity', 'commits']),
+      path: () => (cards.github.tab === 'commits' ? `github?date=${day}&show=commits` : `github?date=${day}`),
+      empty: (d) => {
+        if (cards.github.tab !== 'commits') return `No work on pull requests or issues ${when()}.`;
+        const { repos = 0, branches = 0 } = d?.looked ?? {};
+        if (!repos) return `No repository this token can read was pushed to ${day === today() ? 'today' : 'since then'}. The token may not include the repositories you work in.`;
+        return `No commits of yours ${when()}, in ${plural(branches, 'branch', 'branches')} of ${plural(repos, 'repository', 'repositories')} pushed to ${day === today() ? 'today' : 'since then'}.`;
+      },
+      rows: (d) => {
+        const commits = cards.github.tab === 'commits';
+        const main = commits ? d.commits.map(commitRow) : d.items.map(githubRow);
+        const unlinked = commits && !main.length ? d.looked?.unlinked ?? [] : []; // the usual reason for none, but noise beside your own
+        const feet = [
+          unlinked.length ? h('p', { className: 'foot', textContent: `${plural(unlinked.reduce((n, u) => n + u.count, 0), 'commit is', 'commits are')} by ${unlinked.map((u) => u.email).join(', ')}, which GitHub links to no account. If that is your email, add it in GitHub under Settings, Emails, and they will show here.` }) : null,
+          d.partial ? h('p', { className: 'foot', textContent: 'GitHub left something out. The token may lack access to some repositories.' }) : null,
+        ].filter(Boolean);
+        return main.length ? [...main, ...feet] : feet.length ? [note(cards.github.empty(d)), ...feet] : [];
+      },
+      issues: (d) => (d.commits ?? d.items).map((i) => i.issue).filter(Boolean),
     },
     calendar: {
       title: 'Calendar', icon: 'calendar', tone: 'green', path: () => `calendar?date=${day}`, service: 'calendar', empty: () => `No events ${when()}.`,
@@ -132,7 +162,25 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
   };
   const connected = (c) => !c.service || services()[c.service];
 
-  for (const c of Object.values(cards)) {
+  // Tabs in a card's head. Each tab is its own list, asked for and kept on its own.
+  function tabsOf(c, card) {
+    const buttons = Object.entries(c.tabs).map(([name, text]) => h('button', {
+      type: 'button', textContent: text, 'aria-pressed': String(name === c.tab), data: { tab: name },
+      onclick: () => {
+        if (name === c.tab) return;
+        c.tab = name;
+        try { localStorage.setItem(`${card}-tab`, name); } catch { /* lasts until the page is closed */ }
+        for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.tab === name));
+        c.data = null;
+        c.list.replaceChildren();
+        setState(c);
+        if (day) load(c);
+      },
+    }));
+    return h('span', { className: 'tabs', role: 'group', 'aria-label': `${c.title} lists` }, ...buttons);
+  }
+
+  for (const [card, c] of Object.entries(cards)) {
     c.run = 0;
     c.data = null;
     c.list = h('div', { className: 'panel-list' });
@@ -140,7 +188,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
     c.failed = h('span', { className: 'failed', hidden: true });
     c.problem = h('div', { className: 'busy', hidden: true }, h('div', { className: 'busy-box' }));
     $('today-column').before(h('section', { className: 'panel', 'aria-label': c.title },
-      h('div', { className: 'panel-head' }, sign(c.icon, c.tone), h('h3', { textContent: c.title }), h('span', { className: 'panel-state' }, c.fetching, c.failed)),
+      h('div', { className: 'panel-head' }, sign(c.icon, c.tone), h('h3', { textContent: c.title }), c.tabs ? tabsOf(c, card) : null, h('span', { className: 'panel-state' }, c.fetching, c.failed)),
       h('div', { className: 'panel-body' }, c.list, c.problem)));
   }
 
@@ -171,7 +219,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
     if (!c.data) return;
     const top = c.list.scrollTop;
     const rows = c.rows(c.data);
-    c.list.replaceChildren(...(rows.length ? rows : [note(c.empty())]));
+    c.list.replaceChildren(...(rows.length ? rows : [note(c.empty(c.data))]));
     c.list.scrollTop = top;
   }
 

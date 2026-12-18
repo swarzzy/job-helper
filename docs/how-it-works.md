@@ -18,7 +18,7 @@ The page never calls any of them itself, because that would put the tokens in th
 | `lib/store.js` | Keeps the settings in `%APPDATA%\jobs-tool`: `settings.json` in plain text, the tokens and calendar address in `keys.dat`, encrypted with DPAPI through PowerShell |
 | `lib/app.js` | Web server: page files, routes, input checks |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
-| `lib/github.js` | Pull requests and issues the user worked on |
+| `lib/github.js` | Pull requests and issues the user worked on, and the user's commits |
 | `lib/calendar.js` | Reads a calendar file, including repeating events and time zones |
 | `public/app.js` | The page: week, entry window, settings, switching views |
 | `public/dashboard.js` | The four cards of the dashboard, and connecting GitHub and the calendar |
@@ -54,7 +54,7 @@ These are deliberate; keep them when changing things.
 | `GET /api/suggestions?from&to` | The Recent and Assigned lists |
 | `GET /api/interacted?date` | Issues opened or changed that day |
 | `GET /api/notifications?from&to` | What others did on those days |
-| `GET /api/github?date` | Pull requests and issues the user worked on that day |
+| `GET /api/github?date` | Pull requests and issues the user worked on that day. With `&show=commits`, the user's commits of that day on every branch instead |
 | `GET /api/calendar?date` | Events of that day |
 | `GET /api/search?q&project` | Issues by key or title |
 | `GET /icon/:id` | A project icon |
@@ -100,7 +100,7 @@ Early loading never changes what is on screen. If it fails, nothing is shown, an
 
 The address `#dashboard` opens today and `#dashboard/2026-12-31` another day, so reloading and the Back button work. Moving between days replaces the address, so Back leaves the dashboard. The column with the day's entries is drawn from the week, which is loaded only if the day is in another one. For days to come, only the calendar is asked. The four cards load on their own, each with its own errors. They have a fixed size and scroll inside.
 
-**Saved lists.** The answer to each card's request is kept in the browser (`public/saved.js`). A day that was opened before shows its saved lists at once, and they can be used while fresh ones are fetched; the header says "Fetching…" meanwhile. If the answer is the same, nothing is drawn again. If fetching fails, the saved list stays, and the header says when it is from and why it could not be renewed. About two months of days are kept. Saved lists belong to one Jira address and email, and are dropped for any other; those of GitHub or the calendar are dropped when that connection changes. Time entries are never saved.
+**Saved lists.** The answer to each card's request is kept in the browser (`public/saved.js`). A day that was opened before shows its saved lists at once, and they can be used while fresh ones are fetched; the header shows a spinner meanwhile. If the answer is the same, nothing is drawn again. If fetching fails, the saved list stays, and the header says when it is from and why it could not be renewed. About two months of days are kept. Saved lists belong to one Jira address and email, and are dropped for any other; those of GitHub or the calendar are dropped when that connection changes. Time entries are never saved.
 
 **Notifications.** Jira has no official way to read the list behind its bell, so `notifications` in `lib/api.js` builds a similar one. Today also covers yesterday, for what came in after work; other days stand alone:
 
@@ -113,7 +113,11 @@ The address `#dashboard` opens today and `#dashboard/2026-12-31` another day, so
 
 Your own actions are left out. A Jira search returns only the latest 20 comments and 40 changes of an issue. If those do not reach back far enough, older comments are asked for page by page, and status and assignee changes with a request that skips all others. "New" means later than the newest one at the previous visit, which is remembered in the browser.
 
-**GitHub.** It takes a separate GraphQL request for each kind of action: opened, merged or closed, reviewed, pushed and commented. One broad search with all details took 25 seconds for a day two weeks ago; these take about 3 for any day. Every search needs `is:pr` or `is:issue`, or GitHub finds nothing without saying why. Pushes count only on your own pull requests. The Jira task comes from a key in the title or branch name. A key from before a task moved to another project works too. The job type is chosen by its name: the first required one that starts with "Coding" for your own pull requests, even if you also answered a review there, or with "Validation" for others you reviewed. Otherwise none is chosen.
+**GitHub.** It takes a separate GraphQL request for each kind of action: opened, merged or closed, reviewed, pushed and commented. One broad search with all details took 25 seconds for a day two weeks ago; these take about 3 for any day. Every search needs `is:pr` or `is:issue`, or GitHub finds nothing without saying why. Pushes count only on your own pull requests. The Jira task comes from a key in the title or branch name. A key from before a task moved to another project works too.
+
+**GitHub commits.** GitHub cannot search commits on every branch (commit search covers main branches only), so the Commits tab takes three steps. It finds the repositories pushed to since the day began, at most 100: from your own list of repositories, which is empty for a fine-grained token made for an organization, from a search of the private repositories the token can read, from the pull requests you were involved in, and from a search of the public repositories of the same owners. In those it looks at the branches whose last commit is from that day or later, at most 300 a repository. Then it asks for each branch's commits of that day. A commit is the user's when GitHub links its author email to their account; commits by an email GitHub links to no one are counted, and when none of the user's are found, the card names those emails, since that is the usual reason. Commit dates keep the committer's time zone, so they are compared as times, not as text. Branches come newest first, so one page of them is usually enough. Requests about many repositories or branches are joined, 10 in one, and sent together; the public repositories are searched while the others are read. A commit on several branches is listed once, with all of them, and its task comes from its message or branch names. The time shown is the commit's date, set when the commit was made, so a commit made yesterday and pushed today is under yesterday. Only repositories the token can read are looked at; if GitHub refuses part of an answer, the card says it left something out.
+
+The job type of a GitHub item is chosen by its name: the first required one that starts with "Coding" for your own pull requests, even if you also answered a review there, or with "Validation" for others you reviewed. Otherwise none is chosen.
 
 **Calendar.** The Jira task comes from a key in the title, or in the description when that names exactly one. All-day events have no **+ Log** button.
 

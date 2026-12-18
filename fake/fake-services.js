@@ -15,7 +15,7 @@ export function githubAnswer({ query, variables }) {
   const nodes = (...list) => ({ nodes: list });
   const item = (type, number, repo, title, more) => ({
     __typename: type, id: `${type}${number}`, number, title, url: `https://github.com/sample/${repo}/${type === 'Issue' ? 'issues' : 'pull'}/${number}`,
-    state: 'OPEN', createdAt: '2026-01-05T09:00:00Z', closedAt: null, updatedAt: earlier(number % 100), author: other, repository: { nameWithOwner: `sample/${repo}` },
+    state: 'OPEN', createdAt: '2026-01-05T09:00:00Z', closedAt: null, updatedAt: earlier(number % 100), author: other, repository: { nameWithOwner: `sample/${repo}`, pushedAt: earlier(5) },
     timelineItems: nodes(), ...(type === 'PullRequest' ? { isDraft: false, headRefName: 'topic', commits: nodes(), reviews: nodes() } : {}), ...more,
   });
   const ended = (type, createdAt, actor) => ({ state: type === 'MergedEvent' ? 'MERGED' : 'CLOSED', closedAt: createdAt, timelineItems: nodes({ __typename: type, createdAt, actor }) });
@@ -33,6 +33,7 @@ export function githubAnswer({ query, variables }) {
     const comment = { createdAt: earlier(45), updatedAt: earlier(45), issue: bug, pullRequest: null };
     return { data: { viewer: { ...me, issueComments: { ...nodes(comment), pageInfo: { hasNextPage: false, endCursor: null } } } } };
   }
+  if (query.includes('type: REPOSITORY') || query.includes('repositories(') || query.includes('refs(') || query.includes('history(')) return commitAnswer(query, variables, me, yesterday);
   if (!query.includes('search(')) return { data: { viewer: me } };
 
   // The real search finds nothing without is:pr or is:issue. An unknown word is a mistake here.
@@ -52,6 +53,60 @@ export function githubAnswer({ query, variables }) {
     found = found.filter(test);
   }
   return { data: { viewer: me, search: { nodes: found, pageInfo: { hasNextPage: false, endCursor: null } } } };
+}
+
+// Sam's repositories, their branches and commits, for the Commits tab. A commit
+// on two branches is listed on both, as GitHub does.
+// Commit dates keep the committer's time zone, as GitHub gives them.
+const zoned = (iso, hours) => `${new Date(Date.parse(iso) + hours * 36e5).toISOString().slice(0, 19)}${hours < 0 ? '-' : '+'}${pad(Math.abs(hours))}:00`;
+
+function commitAnswer(query, variables, me, yesterday) {
+  const old = '2026-01-02T10:00:00Z';
+  const sam = { email: 'sam@example.com', user: me };
+  const commits = [
+    { oid: 'c1', repo: 'web', on: ['DEMO-105-search-flicker', 'main'], messageHeadline: 'DEMO-105: keep the results until the new ones arrive', committedDate: zoned(earlier(30), 9), author: sam },
+    { oid: 'c2', repo: 'web', on: ['DEMO-105-search-flicker'], messageHeadline: 'Add a test for slow answers', committedDate: zoned(earlier(50), -5), author: sam },
+    { oid: 'c3', repo: 'web', on: ['main'], messageHeadline: 'Bump the map library', committedDate: earlier(20), author: { email: 'alex@example.com', user: { login: 'alex' } } },
+    { oid: 'c4', repo: 'tools', on: ['fix-windows-paths'], messageHeadline: 'Quote paths with spaces in the build script', committedDate: earlier(100), author: sam },
+    { oid: 'c5', repo: 'web', on: ['old-experiment'], messageHeadline: 'Try a canvas renderer', committedDate: old, author: sam },
+    { oid: 'c6', repo: 'web', on: ['DEMO-105-search-flicker'], messageHeadline: 'Start on the flicker', committedDate: yesterday, author: sam },
+    { oid: 'c7', repo: 'tools', on: ['fix-windows-paths'], messageHeadline: 'Made on the laptop with another email', committedDate: earlier(110), author: { email: 'sam@laptop.local', user: null } },
+  ].map((c) => ({ ...c, url: `https://github.com/sample/${c.repo}/commit/${c.oid}` }));
+  const tip = (repo, branch) => commits.filter((c) => c.repo === repo && c.on.includes(branch)).map((c) => new Date(c.committedDate).toISOString()).sort().at(-1);
+  const repos = { web: ['main', 'DEMO-105-search-flicker', 'old-experiment'], tools: ['main', 'fix-windows-paths'], old: ['main'] };
+  const open = new Set(['tools']); // public; the others are private
+  const pushed = (repo) => (repo === 'old' ? old : Object.values(repos[repo]).map((b) => tip(repo, b)).filter(Boolean).sort().at(-1));
+  const viewer = me;
+  const page = (nodes) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
+  // Like a fine-grained token made for an organization: the user's own list is empty.
+  if (query.includes('repositories(')) return { data: { viewer: { ...viewer, repositories: page([]) } } };
+  if (query.includes('type: REPOSITORY')) {
+    let nodes = Object.keys(repos).map((r) => ({ nameWithOwner: `sample/${r}`, pushedAt: pushed(r), r }));
+    for (const word of variables.find.split(' ')) {
+      const [, name, value] = /^([\w-]+):(.+)$/.exec(word);
+      const test = { is: (x) => (value === 'public') === open.has(x.r), org: (x) => x.nameWithOwner.startsWith(`${value}/`), pushed: (x) => Date.parse(x.pushedAt) >= Date.parse(value.slice(2)) }[name];
+      if (!test) return { errors: [{ message: `Unknown search: ${word}` }] };
+      nodes = nodes.filter(test);
+    }
+    return { data: { viewer, search: page(nodes.map(({ r, ...x }) => x)) } };
+  }
+  const data = { viewer };
+  for (let n = 0; variables[`o${n}`]; n++) {
+    const repo = variables[`n${n}`];
+    if (variables[`o${n}`] !== 'sample' || !repos[repo]) { data[`x${n}`] = null; continue; }
+    if (query.includes('refs(')) {
+      const nodes = repos[repo].map((name) => ({ name, target: { committedDate: tip(repo, name) ?? old } }));
+      if (query.includes('TAG_COMMIT_DATE')) nodes.sort((x, y) => Date.parse(y.target.committedDate) - Date.parse(x.target.committedDate));
+      data[`x${n}`] = { refs: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } };
+    } else {
+      const branch = variables[`b${n}`].replace('refs/heads/', '');
+      const at = (c) => Date.parse(c.committedDate);
+      const nodes = commits.filter((c) => c.repo === repo && c.on.includes(branch) && at(c) >= Date.parse(variables.since) && at(c) <= Date.parse(variables.until))
+        .map(({ oid, messageHeadline, committedDate, url, author }) => ({ oid, messageHeadline, committedDate, url, author }));
+      data[`x${n}`] = { ref: { target: { history: { nodes } } } };
+    }
+  }
+  return { data };
 }
 
 export function calendarFile() {

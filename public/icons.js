@@ -42,6 +42,7 @@ const SIGNS = {
   pull: `${DOT(6, 5.5)}${DOT(6, 18.5)}${DOT(18, 18.5)}M6 8v8M18 16V9c0-2-1-3-3-3h-3M14.5 3.5 12 6l2.5 2.5`,
   merged: `${DOT(6, 5.5)}${DOT(6, 18.5)}${DOT(18, 13)}M6 8v8M6 8c1 3.5 5 5 9.5 5`,
   issue: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v2',
+  commit: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 12h6M15 12h6',
 };
 export function sign(name, tone = '') {
   const svg = draw('', SIGNS[name]);

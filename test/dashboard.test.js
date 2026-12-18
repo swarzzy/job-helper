@@ -100,6 +100,27 @@ test('tasks come with their assignee, whose photo loads on its own', async (t) =
   assert.ok(items.every((i) => i.issue.assignee.name === 'Sam Sample'));
 });
 
+test('GitHub commits: mine of that day, on every branch, each once', async (t) => {
+  const { call } = await setup(t, { ...SETTINGS, githubToken: FAKE_GITHUB_TOKEN });
+  const { commits, partial } = (await call('GET', `github?date=${today()}&show=commits`)).body;
+  assert.equal(partial, false);
+  assert.deepEqual(commits.map((c) => [c.id, c.repo, [...c.branches].sort()]), [
+    ['c1', 'sample/web', ['DEMO-105-search-flicker', 'main']],
+    ['c2', 'sample/web', ['DEMO-105-search-flicker']],
+    ['c4', 'sample/tools', ['fix-windows-paths']],
+  ]);
+  assert.equal(commits[0].issue.key, 'DEMO-105'); // from the message
+  assert.equal(commits[1].issue.key, 'DEMO-105'); // from the branch
+  assert.equal(commits[2].issue, null);
+  assert.match(commits[0].url, /^https:\/\/github\.com\/sample\/web\/commit\/c1$/);
+  // Times from other zones are read as times: c1 is written as tomorrow in +09:00, c2 in -05:00
+  assert.ok(commits.every((c) => c.at.endsWith('Z'))); // and given in UTC
+  const { looked } = (await call('GET', `github?date=${today()}&show=commits`)).body;
+  assert.deepEqual(looked, { repos: 2, branches: 3, others: 1, unlinked: [{ email: 'sam@laptop.local', count: 1 }] });
+  const before = (await call('GET', `github?date=${YESTERDAY}&show=commits`)).body.commits;
+  assert.deepEqual(before.map((c) => c.id), ['c6']);
+});
+
 test('GitHub and the calendar are saved with the other keys, checked first, and can be removed', async (t) => {
   const { call, saved } = await setup(t);
   const save = (more) => call('POST', 'settings', { ...SETTINGS, ...more });
