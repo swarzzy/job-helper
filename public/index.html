@@ -96,40 +96,44 @@
     <div class="busy" hidden><div class="busy-box" role="status"></div></div>
   </dialog>
 
-  <dialog id="connect" class="narrow" aria-labelledby="connect-title">
-    <form method="dialog" novalidate>
-      <h2 id="connect-title"></h2>
-      <label><span id="connect-label"></span> <input id="connect-value" type="password" autocomplete="off"></label>
-      <div id="connect-hint"></div>
-      <p class="message" id="connect-message" role="alert"></p>
-      <footer>
-        <button type="button" id="connect-remove" class="danger">Disconnect</button>
-        <span class="spacer"></span>
-        <button type="button" id="connect-cancel">Cancel</button>
-        <button type="submit" class="primary">Check and save</button>
-      </footer>
-    </form>
-    <div class="busy" hidden><div class="busy-box" role="status"></div></div>
-  </dialog>
-
   <dialog id="settings" aria-labelledby="settings-title">
     <form method="dialog" novalidate>
       <h2 id="settings-title"></h2>
       <section id="display">
         <h3>Display</h3>
         <label class="check"><input id="color-keys" type="checkbox"> <span>Colour task keys by project</span></label>
-        <h3>Dashboard</h3>
-        <div class="service"><span>GitHub</span><span id="github-state"></span><button type="button" id="github-change"></button></div>
-        <div class="service"><span>Google Calendar</span><span id="calendar-state"></span><button type="button" id="calendar-change"></button></div>
-        <h3>Connection</h3>
+        <h3>Jira and Tempo</h3>
       </section>
       <fieldset id="settings-fields" class="stack">
         <label>Jira address <input id="jira-url" placeholder="your-company.atlassian.net" autocomplete="off"></label>
         <label>Jira email <input id="email" type="email" autocomplete="off"></label>
         <label>Jira API token <input id="jira-token" type="password" autocomplete="off"></label>
-        <p class="hint">Create one at id.atlassian.com, under Security, API tokens.</p>
+        <details class="guide">
+          <summary>How to create it</summary>
+          <ol>
+            <li>Open <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener noreferrer">id.atlassian.com, Security, API tokens</a>.</li>
+            <li>Choose <b>Create API token</b>, not the one <i>with scopes</i>: scoped tokens only work through Atlassian’s central address, and this app talks to your Jira address directly.</li>
+            <li>Give it a name, such as Jobs, and choose when it expires. Atlassian allows up to a year.</li>
+            <li>Copy it and paste it here. It is shown only once.</li>
+          </ol>
+          <p><b>Permissions:</b> none to choose. It can do what your Jira account can. This app only reads with it: your profile, the tasks you can see, their comments and history. Time goes to Tempo, with the Tempo token.</p>
+        </details>
         <label>Tempo API token <input id="tempo-token" type="password" autocomplete="off"></label>
-        <p class="hint">In Jira, open Tempo, then Settings, API integration. It needs to view and manage worklogs, and view work attributes and schedules.</p>
+        <details class="guide">
+          <summary>How to create it</summary>
+          <ol>
+            <li>In Jira, open <b>Tempo</b>, then its <b>Settings</b>, then <b>API integration</b>.</li>
+            <li>Choose <b>New token</b>. Give it a name, such as Jobs, and choose when it expires.</li>
+            <li>Choose custom access, and turn on only the permissions below.</li>
+            <li>Copy it and paste it here. It is shown only once.</li>
+          </ol>
+          <p><b>Permissions:</b></p>
+          <ul>
+            <li><b>Worklogs: view and manage.</b> To show your week, and to add, change, move and delete entries.</li>
+            <li><b>Work attributes: view.</b> For the job type and other fields of an entry.</li>
+            <li><b>Schedules: view.</b> For the hours you are expected to work. Without it, the week shows only logged time.</li>
+          </ul>
+        </details>
         <label>Tempo region
           <select id="region">
             <option value="global">Automatic</option>
@@ -137,7 +141,39 @@
             <option value="us">Americas</option>
           </select>
         </label>
-        <p class="hint">Both tokens are saved as plain text in config.json in this app's folder, and are sent only to Jira and Tempo.</p>
+        <div id="optional-keys">
+          <h3>Dashboard, optional</h3>
+          <label>GitHub token <span class="key-field"><input id="github-token" type="password" autocomplete="off"><button type="button" id="github-remove">Remove</button></span></label>
+          <details class="guide">
+            <summary>How to create it</summary>
+            <ol>
+              <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">a new fine-grained token</a> on GitHub: Settings, Developer settings, Personal access tokens, Fine-grained tokens.</li>
+              <li><b>Resource owner:</b> your company’s organization. A token sees one owner only.</li>
+              <li><b>Expiration:</b> your choice. Your company may set a limit.</li>
+              <li><b>Repository access:</b> all repositories, or only the ones you work in.</li>
+              <li>Set the permissions below, then generate the token, copy it and paste it here.</li>
+            </ol>
+            <p><b>Permissions,</b> under Repositories:</p>
+            <ul>
+              <li><b>Contents, Issues and Pull requests:</b> read-only.</li>
+              <li><b>Metadata:</b> read-only. GitHub adds it by itself.</li>
+              <li>Everything else, including account and organization permissions: no access.</li>
+            </ul>
+            <p>Your company may have to approve the token. Until then, its private repositories stay hidden.</p>
+          </details>
+          <label>Google Calendar secret address <span class="key-field"><input id="calendar-address" type="password" autocomplete="off"><button type="button" id="calendar-remove">Remove</button></span></label>
+          <details class="guide">
+            <summary>How to find it</summary>
+            <ol>
+              <li>Open <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener noreferrer">Google Calendar settings</a> on the web.</li>
+              <li>On the left, under <b>Settings for my calendars</b>, choose your calendar.</li>
+              <li>Under <b>Integrate calendar</b>, copy the <b>Secret address in iCal format</b>, not the public address.</li>
+            </ol>
+            <p><b>Permissions:</b> none to choose. The address can only read, but it shows every event, with its details, to anyone who has it. If it leaks, choose <b>Reset</b> next to it.</p>
+            <p>If it is missing, your company has turned it off.</p>
+          </details>
+        </div>
+        <p class="hint">All keys are kept on this computer, encrypted on Windows. Each is sent only to its own service.</p>
       </fieldset>
       <p class="message" id="settings-message" role="alert"></p>
       <footer>

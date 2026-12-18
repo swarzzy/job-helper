@@ -100,27 +100,29 @@ test('tasks come with their assignee, whose photo loads on its own', async (t) =
   assert.ok(items.every((i) => i.issue.assignee.name === 'Sam Sample'));
 });
 
-test('connecting is checked first, kept apart from the main settings, and can be undone', async (t) => {
+test('GitHub and the calendar are saved with the other keys, checked first, and can be removed', async (t) => {
   const { call, saved } = await setup(t);
+  const save = (more) => call('POST', 'settings', { ...SETTINGS, ...more });
   assert.equal((await call('GET', `github?date=${today()}`)).status, 409);
-  assert.equal((await call('POST', 'connect', { service: 'github', value: 'nope' })).status, 401);
-  assert.match((await call('POST', 'connect', { service: 'calendar', value: 'https://evil.example/calendar/ical/a/b/basic.ics' })).body.error, /not a calendar address/);
-  assert.match((await call('POST', 'connect', { service: 'calendar', value: FAKE_CALENDAR.replace('private-fake', 'private-old') })).body.error, /does not accept/);
-  assert.equal((await call('POST', 'connect', { service: 'nope', value: 'x' })).status, 400);
+  assert.equal((await save({ githubToken: 'nope' })).status, 401);
+  assert.match((await save({ calendarAddress: 'https://evil.example/calendar/ical/a/b/basic.ics' })).body.error, /not a calendar address/);
+  assert.match((await save({ calendarAddress: FAKE_CALENDAR.replace('private-fake', 'private-old') })).body.error, /does not accept/);
+  // A bad optional key keeps the good ones from being saved too.
+  assert.equal((await save({ githubToken: FAKE_GITHUB_TOKEN, calendarAddress: FAKE_CALENDAR.replace('private-fake', 'private-old') })).body.error.includes('does not accept'), true);
   assert.equal(saved.length, 0);
 
-  assert.equal((await call('POST', 'connect', { service: 'github', value: FAKE_GITHUB_TOKEN })).status, 200);
-  assert.equal((await call('POST', 'connect', { service: 'calendar', value: FAKE_CALENDAR })).status, 200);
+  assert.equal((await save({ githubToken: FAKE_GITHUB_TOKEN, calendarAddress: FAKE_CALENDAR })).status, 200);
   const status = (await call('GET', 'status')).body;
   assert.deepEqual([status.github, status.calendar], [true, true]);
   assert.ok(!JSON.stringify(status).includes(FAKE_GITHUB_TOKEN) && !JSON.stringify(status).includes('private-'));
   assert.ok((await call('GET', `calendar?date=${today()}`)).body.events.length >= 4);
+  assert.equal((await call('GET', `github?date=${today()}`)).status, 200);
 
-  await call('POST', 'settings', SETTINGS);
-  assert.equal(saved.at(-1).githubToken, FAKE_GITHUB_TOKEN);
-  await call('POST', 'connect', { service: 'github', value: '' });
-  assert.equal(saved.at(-1).githubToken, undefined);
-  assert.equal(saved.at(-1).calendarAddress, FAKE_CALENDAR);
+  await save({ githubToken: '', calendarAddress: '' }); // empty keeps them
+  assert.deepEqual([saved.at(-1).githubToken, saved.at(-1).calendarAddress], [FAKE_GITHUB_TOKEN, FAKE_CALENDAR]);
+  await save({ githubToken: null }); // null removes one
+  assert.deepEqual([saved.at(-1).githubToken, saved.at(-1).calendarAddress], [undefined, FAKE_CALENDAR]);
+  assert.equal((await call('GET', `github?date=${today()}`)).status, 409);
 });
 
 // ---------------------------------------------------------------- Calendar file

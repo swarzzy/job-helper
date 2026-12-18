@@ -18,7 +18,7 @@ Open http://localhost:5178. If that port is busy, it takes the next free one up 
 |---|---|
 | Jira address | `your-company.atlassian.net` |
 | Jira email | The email you sign in to Jira with |
-| Jira API token | [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens), under **Security > API tokens** |
+| Jira API token | [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens), under **Security > API tokens**. Choose **Create API token**, not the one with scopes |
 | Tempo API token | In Jira, open **Tempo > Settings > API integration**. It needs to view and manage worklogs, and view work attributes and schedules |
 | Tempo region | Leave on **Automatic** unless your Tempo data is kept in Europe or the Americas |
 
@@ -88,7 +88,7 @@ A day you have opened before shows its last known cards at once and renews them 
 
 ## Connect GitHub and Google Calendar
 
-Both are optional. Connect them from their cards or in **Settings**.
+Both are optional. Add them in **Settings**, under **Dashboard**, or with **Connect** on their cards, which opens the same place. Each field has a guide with the exact permissions.
 
 | | What to paste | Where to find it |
 |---|---|---|

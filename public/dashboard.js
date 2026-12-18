@@ -3,23 +3,17 @@
 // once, while fresh ones are fetched. None of the cards changes size.
 
 import { learnColors } from '/colors.js';
-import { $, h, request, projectIcon, assigneePhoto, keyLabel, setBusy, isBusy, say } from '/dom.js';
+import { $, h, request, projectIcon, assigneePhoto, keyLabel } from '/dom.js';
 import { sign } from '/icons.js';
 import { forget, keeper, keepFor, recall } from '/saved.js';
 import { addDays, formatDate, formatDuration, today } from '/time.js';
 
 const SERVICES = {
   github: {
-    name: 'GitHub', label: 'GitHub token', about: 'See the pull requests and issues you worked on each day.',
-    hint: ['Create one at github.com, under Settings, Developer settings, Personal access tokens. A fine-grained token needs read-only access to pull requests, issues and contents.',
-      'For private work repositories, your company may have to approve the token first.',
-      'It is saved as plain text in config.json in this app’s folder, and is sent only to GitHub.'],
+    name: 'GitHub', about: 'See the pull requests and issues you worked on each day.',
   },
   calendar: {
-    name: 'Google Calendar', label: 'Secret address in iCal format', about: 'See your events next to your work.',
-    hint: ['In Google Calendar on the web, open the settings of your calendar and look under “Integrate calendar”. Copy the secret address, not the public one.',
-      'If it is missing, your company has turned it off.',
-      'Anyone with this address can read your calendar. It is saved as plain text in config.json in this app’s folder, and is sent only to Google.'],
+    name: 'Google Calendar', about: 'See your events next to your work.',
   },
 };
 
@@ -40,8 +34,8 @@ function markSeen(items) {
 }
 
 // `services` gives the current status, `logTime` opens the entry window,
-// `changed` runs after a service was connected or disconnected.
-export function createDashboard({ ready, services, logged, logTime, changed }) {
+// `connect` opens Settings at the key of GitHub or the calendar.
+export function createDashboard({ ready, services, logged, logTime, connect }) {
   let logging = false;
   let day = null;
   const when = () => (day === today() ? 'today' : `on ${formatDate(day, { weekday: 'long', day: 'numeric', month: 'long' })}`);
@@ -230,57 +224,15 @@ export function createDashboard({ ready, services, logged, logTime, changed }) {
     }
   }
 
-  // ---------------------------------------------------------------- Connecting
-
-  let connecting = null;
-  function connect(service) {
-    connecting = service;
-    const { name, label, hint } = SERVICES[service];
-    const already = services()[service];
-    $('connect-title').textContent = already ? `${name} connection` : `Connect ${name}`;
-    $('connect-label').textContent = label;
-    $('connect-value').value = '';
-    $('connect-value').placeholder = already ? 'Saved. Paste a new one to replace it.' : '';
-    $('connect-hint').replaceChildren(...hint.map((t) => h('p', { textContent: t })));
-    $('connect-remove').hidden = !already;
-    say('connect-message', '');
-    $('connect').showModal();
-    $('connect-value').focus();
-  }
-
-  async function change(value, text) {
-    if (isBusy($('connect'))) return;
-    say('connect-message', '');
-    setBusy($('connect'), text);
-    try {
-      await request('POST', 'connect', { service: connecting, value });
-      await changed();
-      forget(`${connecting}?`); // it may be another account
-      cards[connecting].data = null;
-      cards[connecting].list.replaceChildren();
-      setBusy($('connect'), '');
-      $('connect').close();
-      if (day) load(cards[connecting]);
-    } catch (e) {
-      setBusy($('connect'), '');
-      say('connect-message', e.message);
-      $('connect-value').focus();
-    }
-  }
-  $('connect').querySelector('form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const value = $('connect-value').value.trim();
-    if (value) return change(value, `Checking with ${SERVICES[connecting].name}`);
-    say('connect-message', `Paste the ${connecting === 'github' ? 'token' : 'address'} first.`);
-    $('connect-value').focus();
-  });
-  $('connect-cancel').onclick = () => $('connect').close();
-  $('connect-remove').onclick = () => change('', 'Disconnecting');
-
   let shownOwner = null;
   let shownStates = '';
   return {
-    connect,
+    // After its key changed: what it showed may belong to another account.
+    reset(service) {
+      forget(`${service}?`);
+      cards[service].data = null;
+      cards[service].list.replaceChildren();
+    },
     load(date) {
       day = date;
       const { jiraUrl, email } = services();

@@ -237,7 +237,7 @@ const dashboard = createDashboard({
   services: () => status,
   logged: (issue) => (hasDay() ? sum(onDay(day).filter((e) => e.issueId === issue.id)) : 0),
   logTime: ({ jobType, ...preset }) => openEntry({ preset: { ...preset, attributes: jobTypeNamed(jobType) }, date: day }),
-  changed: async () => { status = await request('GET', 'status'); },
+  connect: (service) => openSettings(service),
 });
 
 // The address decides what is open, so reloading and Back work as expected:
@@ -577,14 +577,24 @@ $('color-keys').onchange = (e) => {
   try { localStorage.setItem('color-keys', e.target.checked ? 'on' : 'off'); } catch { /* lasts until the page is closed */ }
 };
 
-function openSettings() {
+// GitHub and the calendar: their input, and whether Remove was pressed.
+const OPTIONAL = { github: 'github-token', calendar: 'calendar-address' };
+const removing = new Set();
+function markRemoved(service, on) {
+  const input = $(OPTIONAL[service]);
+  if (on) removing.add(service); else removing.delete(service);
+  input.value = '';
+  input.disabled = on;
+  input.placeholder = on ? 'Removed when you save.' : status[service] ? 'Saved. Leave empty to keep it.' : 'Not connected.';
+  $(`${service}-remove`).textContent = on ? 'Undo' : 'Remove';
+  $(`${service}-remove`).hidden = !status[service];
+}
+for (const service of Object.keys(OPTIONAL)) $(`${service}-remove`).onclick = () => markRemoved(service, !removing.has(service));
+
+// `focus` names the key to start at: github or calendar, from the dashboard.
+function openSettings(focus) {
   $('settings-title').textContent = status.configured ? 'Settings' : 'Connect to Jira and Tempo';
-  $('display').hidden = !status.configured;
-  for (const service of ['github', 'calendar']) {
-    $(`${service}-state`).textContent = status[service] ? 'Connected' : 'Not connected';
-    $(`${service}-change`).textContent = status[service] ? 'Change' : 'Connect';
-    $(`${service}-change`).onclick = () => { $('settings').close(); dashboard.connect(service); };
-  }
+  $('display').hidden = $('optional-keys').hidden = !status.configured;
   $('jira-url').value = status.jiraUrl.replace('https://', '');
   $('email').value = status.email;
   $('region').value = status.region;
@@ -592,10 +602,17 @@ function openSettings() {
     $(id).value = '';
     $(id).placeholder = status.configured ? 'Saved. Leave empty to keep it.' : '';
   }
+  for (const service of Object.keys(OPTIONAL)) markRemoved(service, false);
+  for (const guide of $('settings').querySelectorAll('.guide')) guide.open = false;
   $('settings-cancel').hidden = !status.configured;
   say('settings-message', '');
   $('settings').closedBy = status.configured ? 'closerequest' : 'none';
   $('settings').showModal();
+  if (typeof focus !== 'string' || !OPTIONAL[focus]) return;
+  const input = $(OPTIONAL[focus]);
+  if (!status[focus]) input.closest('label').nextElementSibling.open = true; // how to get it
+  input.focus();
+  input.closest('label').nextElementSibling.scrollIntoView({ block: 'nearest' });
 }
 
 $('settings-cancel').onclick = () => $('settings').close();
@@ -604,12 +621,16 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (isBusy($('settings'))) return;
   say('settings-message', '');
-  setBusy($('settings'), 'Checking both tokens');
+  setBusy($('settings'), 'Checking the keys');
   try {
+    const optional = (service) => (removing.has(service) ? null : $(OPTIONAL[service]).value);
+    const changedKeys = Object.keys(OPTIONAL).filter((s) => removing.has(s) || $(OPTIONAL[s]).value.trim());
     await request('POST', 'settings', {
       jiraUrl: $('jira-url').value, email: $('email').value, region: $('region').value,
       jiraToken: $('jira-token').value, tempoToken: $('tempo-token').value,
+      githubToken: optional('github'), calendarAddress: optional('calendar'),
     });
+    for (const service of changedKeys) dashboard.reset(service);
     const before = status;
     status = await request('GET', 'status');
     if (before.jiraUrl !== status.jiraUrl || before.email !== status.email) { // nothing of the other account stays

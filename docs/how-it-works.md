@@ -48,7 +48,7 @@ These are deliberate; keep them when changing things.
 | Request | Returns |
 |---|---|
 | `GET /api/status` | Whether it is set up, and the non-secret settings |
-| `POST /api/settings` | Checks new settings against Jira and Tempo, then saves them |
+| `POST /api/settings` | Checks new settings against Jira and Tempo, then saves them. Also takes the GitHub token and calendar address: a value replaces the saved one, `null` removes it, empty keeps it. Every new key is checked before anything is saved |
 | `GET /api/week?from&to` | Entries, work attributes and required hours |
 | `GET /api/titles?from&to` | `{}`, after learning the titles of that period |
 | `GET /api/suggestions?from&to` | The Recent and Assigned lists |
@@ -56,7 +56,6 @@ These are deliberate; keep them when changing things.
 | `GET /api/notifications?from&to` | What others did on those days |
 | `GET /api/github?date` | Pull requests and issues the user worked on that day |
 | `GET /api/calendar?date` | Events of that day |
-| `POST /api/connect` | Checks and saves the GitHub token or calendar address. An empty value disconnects |
 | `GET /api/search?q&project` | Issues by key or title |
 | `GET /icon/:id` | A project icon |
 | `POST /api/entries` | The new entry |
