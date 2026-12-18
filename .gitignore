@@ -1,15 +1,18 @@
-# Where earlier versions kept the tokens and task titles
-config.json
-config.json.*
-
-cache.json
-cache.json.*
-
 node_modules/
 
-# Settings for one person only
-.claude/settings.local.json
+# Settings, keys and caches live in %APPDATA%\jobs-tool (~/.config/jobs-tool elsewhere).
+# Earlier versions kept them here: never commit them.
+config.json
+config.json.*
+cache.json
+cache.json.*
+settings.json
+keys.dat
+keys.json
 
 # Built by npm run app
 Jobs.exe
 tray/jobs.ico
+
+# Settings for one person only
+.claude/settings.local.json

@@ -1,9 +1,12 @@
 {
   "name": "jobs-tool",
   "version": "0.1.0",
+  "description": "A small, fast local page for logging work time to Tempo in Jira Cloud, with a dashboard of your day",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
+  "keywords": ["tempo", "jira", "worklog", "timesheet", "time-tracking"],
   "scripts": {
     "start": "node server.js",
     "app": "node tray/build.mjs",

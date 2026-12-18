@@ -15,7 +15,7 @@ The page never calls any of them itself, because that would put the tokens in th
 | File | Purpose |
 |---|---|
 | `server.js` | Starts the app, in real or sample mode, on the first free port |
-| `lib/store.js` | Keeps the settings in `%APPDATA%\jobs-tool`: `settings.json` in plain text, the tokens and calendar address in `keys.dat`, encrypted with DPAPI through PowerShell |
+| `lib/store.js` | Keeps the settings in `%APPDATA%\jobs-tool`: `settings.json` in plain text, the tokens and calendar address in `keys.dat`, encrypted with DPAPI through PowerShell. Elsewhere `~/.config/jobs-tool`, with the keys in `keys.json`, readable only by the user |
 | `lib/app.js` | Web server: page files, routes, input checks |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
 | `lib/github.js` | Pull requests and issues the user worked on, and the user's commits |
@@ -31,6 +31,9 @@ The page never calls any of them itself, because that would put the tokens in th
 | `fake/fake-api.js` | Imitation of Tempo and Jira for sample mode and tests |
 | `fake/fake-services.js` | Imitation of GitHub and Google Calendar, and other people's activity in Jira |
 | `test/*.test.js` | Tests |
+| `tray/Jobs.cs` | The Windows tray app: starts the server without a window, reads its address, and opens the page |
+| `tray/build.mjs` | Builds `Jobs.exe` and its icon with the C# compiler that comes with Windows |
+| `tray/Jobs.manifest` | Makes the tray menu sharp on high-DPI screens |
 
 There is no build step and no package to install.
 
@@ -117,13 +120,11 @@ Your own actions are left out. A Jira search returns only the latest 20 comments
 
 **GitHub commits.** GitHub cannot search commits on every branch (commit search covers main branches only), so the Commits tab takes three steps. It finds the repositories pushed to since the day began, at most 100: from your own list of repositories, which is empty for a fine-grained token made for an organization, from a search of the private repositories the token can read, from the pull requests you were involved in, and from a search of the public repositories of the same owners. In those it looks at the branches whose last commit is from that day or later, at most 300 a repository. Then it asks for each branch's commits of that day. A commit is the user's when GitHub links its author email to their account, or when the email is one of the other commit emails in Settings (kept in `settings.json`); commits by an email GitHub links to no one are counted, and when none of the user's are found, the card names those emails, since that is the usual reason. Commit dates keep the committer's time zone, so they are compared as times, not as text. Branches come newest first, so one page of them is usually enough. Requests about many repositories or branches are joined, 10 in one, and sent together; the public repositories are searched while the others are read. A commit on several branches is listed once, with all of them, and its task comes from its message or branch names. The time shown is the commit's date, set when the commit was made, so a commit made yesterday and pushed today is under yesterday. Only repositories the token can read are looked at; if GitHub refuses part of an answer, the card says it left something out.
 
-The job type of a GitHub item is chosen by its name: the first required one that starts with "Coding" for your own pull requests, even if you also answered a review there, or with "Validation" for others you reviewed. Otherwise none is chosen.
-
-**Calendar.** The Jira task comes from a key in the title, or in the description when that names exactly one. All-day events have no **+ Log** button.
+The job type of a GitHub item is chosen by its name: the first required one that starts with "Coding" for your own pull requests, even if you also answered a review there, and for commits, or with "Validation" for others you reviewed. Otherwise none is chosen.
 
 **Assignees** are read only for the Jira tasks and notifications. Their photos load like project icons, through `/icon/…`, with initials if there is none.
 
-**Calendar.** The secret iCal address gives the whole calendar as a file, so the server works out the day itself: repeats, moved and cancelled occurrences, time zones and clock changes. Declined events are left out. Rules that repeat within a day are not supported, because Google does not create them.
+**Calendar.** The secret iCal address gives the whole calendar as a file, so the server works out the day itself: repeats, moved and cancelled occurrences, time zones and clock changes. Declined events are left out. Rules that repeat within a day are not supported, because Google does not create them. The Jira task comes from a key in the title, or in the description when that names exactly one. All-day events have no **+ Log** button.
 
 ## Project colours
 
