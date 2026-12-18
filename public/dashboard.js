@@ -136,7 +136,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
     c.run = 0;
     c.data = null;
     c.list = h('div', { className: 'panel-list' });
-    c.fetching = h('span', { className: 'fetching', role: 'status', hidden: true }, h('span', { className: 'spinner' }), 'Fetching…');
+    c.fetching = h('span', { className: 'fetching', role: 'status', 'aria-label': 'Fetching', title: 'Fetching…', hidden: true }, h('span', { className: 'spinner' }));
     c.failed = h('span', { className: 'failed', hidden: true });
     c.problem = h('div', { className: 'busy', hidden: true }, h('div', { className: 'busy-box' }));
     $('today-column').before(h('section', { className: 'panel', 'aria-label': c.title },

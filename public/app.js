@@ -53,7 +53,9 @@ async function loadWeek(monday) {
   if (loading) return;
   setLoading(true);
   const box = $('board-busy').firstElementChild;
-  box.replaceChildren(...spinner(view === 'dashboard' ? 'Fetching…' : `Loading ${weekName(monday)}`));
+  box.replaceChildren(...(view === 'dashboard' // quiet there: only a spinner
+    ? [h('div', { className: 'spinner', role: 'img', 'aria-label': 'Fetching', title: 'Fetching…' })]
+    : spinner(`Loading ${weekName(monday)}`)));
   $('board-busy').hidden = false;
   try {
     const loaded = await request('GET', `week?from=${monday}&to=${addDays(monday, 6)}`);

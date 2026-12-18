@@ -13,7 +13,8 @@
 <body>
   <header class="bar">
     <div class="nav">
-      <button id="to-week" title="Back to the week (D)" hidden>Week</button>
+      <button id="to-dashboard" class="view" title="Dashboard for today (D)"><svg class="view-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg>Dashboard</button>
+      <button id="to-week" class="view" title="Back to the week (D)" hidden><svg class="view-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h4v12H1zM6 2h4v12H6zM11 2h4v12h-4z"/></svg>Week</button>
       <span class="nav" id="week-nav">
         <button id="prev" class="icon" aria-label="Previous week" title="Previous week (←)">‹</button>
         <button id="next" class="icon" aria-label="Next week" title="Next week (→)">›</button>
@@ -28,7 +29,6 @@
     <span id="sample" class="sample" hidden>Sample data</span>
     <div class="total" id="total"></div>
     <div class="nav">
-      <button id="to-dashboard" title="Dashboard for today (D)">Dashboard</button>
       <button id="reload" title="Reload (R)">Reload</button>
       <button id="open-settings">Settings</button>
       <button id="theme" class="icon">

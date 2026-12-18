@@ -90,6 +90,12 @@ label > * { font-weight: 400; }
 .bar { display: flex; align-items: center; gap: 16px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
 .nav { display: flex; align-items: center; gap: 8px; }
 .nav h1 { margin-left: 8px; min-width: 196px; }
+/* Week and Dashboard swap places, so both take the same room and nothing moves */
+button.view { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 122px; margin-right: 8px; color: var(--focus); font-weight: 600;
+  background: color-mix(in srgb, var(--focus) 10%, var(--panel)); border-color: color-mix(in srgb, var(--focus) 35%, var(--panel)); }
+/* Solid squares and bars on whole pixels: thin strokes blur at 125–175% display scale */
+.view-icon { flex: none; width: 14px; height: 14px; fill: currentColor; shape-rendering: crispEdges; }
+button.view:hover:not(:disabled) { background: color-mix(in srgb, var(--focus) 16%, var(--panel)); border-color: color-mix(in srgb, var(--focus) 55%, var(--panel)); }
 .total { margin-left: auto; min-width: 130px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .total strong { color: var(--text); font-size: 16px; font-weight: 500; }
 .sample { padding: 2px 8px; border-radius: 6px; background: var(--orange-band); font-size: 13px; white-space: nowrap; }

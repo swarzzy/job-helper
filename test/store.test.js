@@ -64,3 +64,29 @@ test('DPAPI round trip', { skip: process.platform !== 'win32' && 'Windows only' 
   assert.ok(sealed.length > plain.length && !sealed.includes(plain));
   assert.deepEqual(await dpapi.unprotect(sealed), plain);
 });
+
+test('removing GitHub and the calendar in Settings removes them from the saved keys', async (t) => {
+  const { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } = await import('../fake/fake-api.js');
+  const { FAKE_CALENDAR, FAKE_GITHUB_TOKEN } = await import('../fake/fake-services.js');
+  const fake = createFakeApi();
+  const base = await fake.start();
+  t.after(() => fake.stop());
+  const dir = await folder(t);
+  const start = async () => { // a new start each time, reading what was saved
+    const app = await createApp({ fixedBases: { jira: base, tempo: base, github: base, calendar: base }, store: createStore({ folder: dir, crypt: flip }) });
+    const url = await app.start(0);
+    t.after(() => app.stop());
+    return async (method, path, body) => (await fetch(`${url}/api/${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })).json();
+  };
+  const settings = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN };
+  let call = await start();
+  await call('POST', 'settings', { ...settings, githubToken: FAKE_GITHUB_TOKEN, calendarAddress: FAKE_CALENDAR });
+  call = await start();
+  assert.deepEqual(await call('GET', 'status').then((s) => [s.github, s.calendar]), [true, true]);
+  await call('POST', 'settings', { ...settings, jiraToken: '', tempoToken: '', githubToken: null, calendarAddress: null });
+  call = await start();
+  const status = await call('GET', 'status');
+  assert.deepEqual([status.configured, status.github, status.calendar], [true, false, false]);
+  const keys = JSON.parse((await flip.unprotect(await readFile(join(dir, 'keys.dat')))).toString());
+  assert.deepEqual(Object.keys(keys).sort(), ['jiraToken', 'tempoToken']);
+});
