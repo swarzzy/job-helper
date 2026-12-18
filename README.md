@@ -26,7 +26,19 @@ The first time, the page asks for:
 | Tempo API token | Jira → **Tempo > Settings > API integration**: view and manage worklogs, view work attributes and schedules |
 | Tempo region | **Automatic**, unless your Tempo data is kept in Europe or the Americas |
 
-**Windows tray app:** `npm run app` builds `Jobs.exe` with the C# compiler that comes with Windows. It starts the server without a window and adds a tray icon to open the page, restart the server, start with Windows, or quit.
+## Windows tray app
+
+```powershell
+npm run app
+```
+
+Builds `Jobs.exe` next to `server.js` with the C# compiler that comes with Windows; nothing to install. Double-click it: the server starts without a console window, the page opens, and an icon appears in the tray.
+
+- Click the icon to open the page. Starting `Jobs.exe` again while it runs does the same.
+- Right-click it for **Restart server**, **Start with Windows** and **Quit**, which also stops the server.
+- If 5178 is busy, it takes the next free port, and the icon opens that one.
+
+Keep `Jobs.exe` in the project folder. After updating the code, choose **Restart server**; after changing `tray/`, quit and run `npm run app` again.
 
 ## Dashboard
 
