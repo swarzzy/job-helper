@@ -106,6 +106,14 @@
       <section id="display">
         <h3>Display</h3>
         <label class="check"><input id="color-keys" type="checkbox"> <span>Colour task keys by project</span></label>
+        <h3>Billing reminders</h3>
+        <div id="reminders" class="reminders"></div>
+        <div class="reminder-actions">
+          <button type="button" id="add-reminder">Add reminder</button>
+          <button type="button" id="test-reminder">Send a test</button>
+          <span class="hint" id="reminders-message" role="status"></span>
+        </div>
+        <p class="hint" id="reminders-hint">A Windows notification at each time, with how much of the day is logged. Saved as you change it. Shown while Jobs.exe runs in the tray: turn on <b>Start with Windows</b> in its menu so they always come.</p>
         <h3>Jira and Tempo</h3>
       </section>
       <fieldset id="settings-fields" class="stack">

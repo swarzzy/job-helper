@@ -579,6 +579,67 @@ $('color-keys').onchange = (e) => {
   try { localStorage.setItem('color-keys', e.target.checked ? 'on' : 'off'); } catch { /* lasts until the page is closed */ }
 };
 
+// Billing reminders: saved on the server as soon as they change, so the tray app can show them.
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+let reminders = [];
+let savingReminders = null;
+function remindersSay(text, error = false) {
+  $('reminders-message').textContent = text;
+  $('reminders-message').classList.toggle('error', error);
+}
+function saveReminders() {
+  clearTimeout(savingReminders);
+  remindersSay('');
+  savingReminders = setTimeout(async () => {
+    try {
+      status.reminders = (await request('PUT', 'reminders', { reminders: reminders.filter((r) => r.time) })).reminders;
+      remindersSay('Saved.');
+    } catch (e) { remindersSay(e.message, true); }
+  }, 600);
+}
+function drawReminders() {
+  $('reminders').replaceChildren(...reminders.map((r) => {
+    const card = h('div', { className: `reminder${r.on ? '' : ' off'}` });
+    const time = h('input', { type: 'time', value: r.time, required: true, 'aria-label': 'Time' });
+    time.onchange = () => { r.time = time.value; saveReminders(); };
+    const days = h('div', { className: 'reminder-days', role: 'group', 'aria-label': 'Days' }, ...DAY_ORDER.map((d) => {
+      const b = h('button', { type: 'button', textContent: DAY_NAMES[d].slice(0, 2), title: DAY_NAMES[d], 'aria-pressed': String(r.days.includes(d)) });
+      b.onclick = () => {
+        if (r.days.includes(d) && r.days.length === 1) return; // at least one day
+        r.days = r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d].sort();
+        b.setAttribute('aria-pressed', String(r.days.includes(d)));
+        saveReminders();
+      };
+      return b;
+    }));
+    const on = h('input', { type: 'checkbox', checked: r.on });
+    on.onchange = () => { r.on = on.checked; card.classList.toggle('off', !r.on); saveReminders(); };
+    const remove = h('button', { type: 'button', className: 'icon', textContent: '×', title: 'Remove', 'aria-label': `Remove the ${r.time} reminder` });
+    remove.onclick = () => { reminders = reminders.filter((x) => x !== r); drawReminders(); saveReminders(); };
+    const message = h('input', { className: 'reminder-message', value: r.message, maxLength: 200, placeholder: 'Billing reminder', 'aria-label': 'Title' });
+    message.onchange = () => { r.message = message.value.trim(); saveReminders(); };
+    card.append(time, days, h('div', { className: 'reminder-end' }, h('label', { className: 'check' }, on, h('span', { textContent: 'On' })), remove), message);
+    return card;
+  }));
+  $('add-reminder').disabled = reminders.length >= 20;
+}
+$('add-reminder').onclick = () => {
+  const last = reminders.at(-1);
+  reminders.push({ id: Math.random().toString(36).slice(2, 10), time: last ? nextHour(last.time) : '17:30', days: [1, 2, 3, 4, 5], message: '', on: true });
+  drawReminders();
+  $('reminders').lastElementChild.querySelector('input[type=time]').focus();
+  saveReminders();
+};
+const nextHour = (time) => `${String(Math.min(23, Number(time.slice(0, 2)) + 1)).padStart(2, '0')}:${time.slice(3)}`;
+$('test-reminder').onclick = async () => {
+  remindersSay('Sending…');
+  try {
+    await request('POST', 'reminders/test', { message: reminders[0]?.message ?? '' });
+    remindersSay('Sent. Check the corner of the screen.');
+  } catch (e) { remindersSay(e.message, true); }
+};
+
 // GitHub and the calendar: their input, and whether Remove was pressed.
 const OPTIONAL = { github: 'github-token', calendar: 'calendar-address' };
 const removing = new Set();
@@ -606,6 +667,9 @@ function openSettings(focus) {
   }
   for (const service of Object.keys(OPTIONAL)) markRemoved(service, false);
   $('commit-emails').value = (status.commitEmails ?? []).join(', ');
+  reminders = structuredClone(status.reminders ?? []);
+  drawReminders();
+  remindersSay('');
   for (const guide of $('settings').querySelectorAll('.guide')) guide.open = false;
   $('settings-cancel').hidden = !status.configured;
   say('settings-message', '');

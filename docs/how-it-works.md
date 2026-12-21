@@ -20,6 +20,7 @@ The page never calls any of them itself, because that would put the tokens in th
 | `lib/handler.js` | The JSON API: routes and input checks. Plain JavaScript, so the demo runs it in the browser too |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
 | `lib/github.js` | Pull requests and issues the user worked on, and the user's commits |
+| `lib/reminders.js` | Billing reminders: checks them, and the clock that decides when each one is shown |
 | `lib/calendar.js` | Reads a calendar file, including repeating events and time zones |
 | `public/app.js` | The page: week, entry window, settings, switching views |
 | `public/dashboard.js` | The four cards of the dashboard, and connecting GitHub and the calendar |
@@ -35,11 +36,19 @@ The page never calls any of them itself, because that would put the tokens in th
 | `demo/demo.js` | The demo page: runs the handler and the fake services in the browser |
 | `demo/sw.js` | The demo's service worker, which passes icon requests to the page |
 | `demo/build.mjs`, `demo/serve.mjs` | Build the demo into `_site/`, and serve it locally |
-| `tray/Jobs.cs` | The Windows tray app: starts the server without a window, reads its address, and opens the page |
+| `tray/Jobs.cs` | The Windows tray app: starts the server without a window, reads its address, opens the page, and shows billing reminders as notifications |
 | `tray/build.mjs` | Builds `Jobs.exe` and its icon with the C# compiler that comes with Windows |
 | `tray/Jobs.manifest` | Makes the tray menu sharp on high-DPI screens |
 
 There is no build step and no package to install. Only the demo is built, by copying files.
+
+## Billing reminders
+
+The server keeps the clock and the tray app shows the notification. `Jobs.exe` starts the server with `JOBS_TRAY=1`; only then does the server check its reminders, every 20 seconds, and print `Jobs-notify: title<TAB>text` for each one due. The tray app reads that line and shows it as a notification.
+
+- A reminder comes once a day, at its time or up to 10 minutes late, as after the computer wakes up.
+- Times already passed when the server starts, or when a reminder is added or moved, are skipped for that day: nothing pops up for earlier in the day.
+- The text asks Tempo for the day's logged and required hours, and falls back to a plain line if it takes over 15 seconds.
 
 ## Rules the page follows
 
@@ -56,6 +65,8 @@ These are deliberate; keep them when changing things.
 |---|---|
 | `GET /api/status` | Whether it is set up, and the non-secret settings |
 | `POST /api/settings` | Checks new settings against Jira and Tempo, then saves them. Also takes `commitEmails`, a comma-separated list that replaces the saved one (empty clears it, missing keeps it), and the GitHub token and calendar address: a value replaces the saved one, `null` removes it, empty keeps it. Every new key is checked before anything is saved |
+| `PUT /api/reminders` | Saves the billing reminders, `[{ id, time, days, message, on }]` with `days` 0 (Sunday) to 6, at once. No key is checked |
+| `POST /api/reminders/test` | Shows a reminder now. 409 when the server was not started by the tray app |
 | `GET /api/week?from&to` | Entries, work attributes and required hours |
 | `GET /api/titles?from&to` | `{}`, after learning the titles of that period |
 | `GET /api/suggestions?from&to` | The Recent and Assigned lists |

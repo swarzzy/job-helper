@@ -11,6 +11,11 @@ const fixed = Number(process.env.PORT); // exactly this port, or stop
 // what the browser saved for it (theme, colours, filters). 5179 is for sample data.
 const ports = fixed ? [fixed] : fake ? [5179] : [5178, 5180, 5181, 5182, 5183, 5184, 5185, 5186, 5187, 5188];
 
+// Billing reminders go to the tray app, which shows them as Windows notifications: one line each,
+// "Jobs-notify: title<TAB>text". Run without it (npm start), they are not shown.
+const oneLine = (t) => t.replace(/[\t\r\n]+/g, ' ');
+const notify = process.env.JOBS_TRAY ? ({ title, text }) => console.log(`Jobs-notify: ${oneLine(title)}\t${oneLine(text)}`) : null;
+
 let options;
 if (fake) {
   const { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } = await import('./fake/fake-api.js');
@@ -18,11 +23,12 @@ if (fake) {
   const base = await createFakeApi({ delayMs: 600 }).start();
   const sample = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN, githubToken: FAKE_GITHUB_TOKEN, calendarAddress: FAKE_CALENDAR };
   const empty = process.argv.includes('--setup');
-  // Sample mode never reads or writes the settings.
-  options = { fixedBases: { jira: base, tempo: base, github: base, calendar: base }, store: { load: async () => (empty ? null : sample), save: async () => {} } };
+  // Sample mode never reads or writes the settings file: changes last until it stops.
+  let saved = empty ? null : sample;
+  options = { notify, fixedBases: { jira: base, tempo: base, github: base, calendar: base }, store: { load: async () => saved, save: async (c) => { saved = c; } } };
   if (empty) console.log(`Setup values: sample.atlassian.net, ${FAKE_EMAIL}, ${FAKE_JIRA_TOKEN}, ${FAKE_TEMPO_TOKEN}\nFor the dashboard: ${FAKE_GITHUB_TOKEN}, ${FAKE_CALENDAR}`);
 } else {
-  options = { store: createStore() }; // in %APPDATA%\jobs-tool, with the tokens encrypted
+  options = { notify, store: createStore() }; // in %APPDATA%\jobs-tool, with the tokens encrypted
 }
 
 try {

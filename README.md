@@ -39,6 +39,7 @@ Builds `Jobs.exe` next to `server.js` with the C# compiler that comes with Windo
 - Click the icon to open the page. Starting `Jobs.exe` again while it runs does the same.
 - Right-click it for **Restart server**, **Start with Windows** and **Quit**, which also stops the server.
 - If 5178 is busy, it takes the next free port, and the icon opens that one.
+- **Billing reminders:** add times in Settings, each with its days and an optional title. At each one a Windows notification says how much of the day is logged; clicking it opens the dashboard. They come only while `Jobs.exe` runs, so turn on **Start with Windows**.
 
 Keep `Jobs.exe` in the project folder. After updating the code, choose **Restart server**; after changing `tray/`, quit and run `npm run app` again.
 
