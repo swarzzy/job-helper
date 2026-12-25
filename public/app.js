@@ -1,6 +1,7 @@
 import { parseDuration, formatDuration, addDays, mondayOf, formatDate, isDate, today, nextStart } from './time.js';
 import { learnColors, projectOf } from './colors.js';
 import { createDashboard } from './dashboard.js';
+import { createSuggestions } from './suggest.js';
 import { $, h, request, spinner, projectIcon, keyLabel, setBusy, isBusy, say } from './dom.js';
 import { jobTypeIcon, jobTypeTone, dayIcon } from './icons.js';
 
@@ -46,6 +47,7 @@ function allowEntries(on) {
   $('board').inert = $('today').inert = !on;
   $('new').disabled = !on;
   dashboard.allowLogging(on);
+  suggestions.allowLogging(on);
 }
 
 // Loads a week and swaps it in all at once. Until then the old one stays, covered.
@@ -218,7 +220,11 @@ function renderHeader() {
   $('to-week').hidden = $('pick-day').hidden = $('dashboard').hidden = !on;
   $('day').value = day;
 }
-const renderDay = () => { if (hasDay()) $('today').replaceChildren(daySection(day)); };
+const renderDay = () => {
+  if (!hasDay()) return;
+  if (status.ai) suggestions.show(day);
+  $('today').replaceChildren(daySection(day), ...(status.ai ? [suggestions.element] : []));
+};
 
 // Draws what came from Tempo in both views, so that switching takes no time.
 function render() {
@@ -228,6 +234,7 @@ function render() {
   $('board').replaceChildren(...days.map(daySection));
   renderDay();
   dashboard.draw();
+  suggestions.draw();
   const required = data.required ? days.reduce((n, d) => n + (data.required[d] ?? 0), 0) : 0;
   $('total').replaceChildren(h('strong', { textContent: formatDuration(sum(data.entries)) }), required ? ` of ${formatDuration(required)}` : '');
 }
@@ -240,6 +247,28 @@ const dashboard = createDashboard({
   logged: (issue) => (hasDay() ? sum(onDay(day).filter((e) => e.issueId === issue.id)) : 0),
   logTime: ({ jobType, ...preset }) => openEntry({ preset: { ...preset, attributes: jobTypeNamed(jobType) }, date: day }),
   connect: (service) => openSettings(service),
+});
+
+// The names of the job types, as the Log time window offers them.
+const jobTypeNames = () => data.attributes.filter((a) => a.type === 'STATIC_LIST' && a.required).flatMap((a) => a.options.map((o) => o.name));
+const jobTypeOf = (entry) => {
+  for (const a of data.attributes) {
+    const option = a.type === 'STATIC_LIST' && a.required && a.options.find((o) => o.value === entry.attributes[a.key]);
+    if (option) return option.name;
+  }
+  return '';
+};
+
+const suggestions = createSuggestions({
+  gather: async (date) => ({
+    contents: await dashboard.contents(),
+    logged: onDay(date).map((e) => ({ ...e, jobType: jobTypeOf(e) })),
+    required: data.required?.[date] ?? 0,
+    jobTypes: jobTypeNames(),
+  }),
+  logTime: ({ jobType, ...preset }) => openEntry({ preset: { ...preset, attributes: jobTypeNamed(jobType) }, date: day }),
+  loggedOn: (issue) => (hasDay() ? sum(onDay(day).filter((e) => e.issueId === issue.id)) : 0),
+  settings: () => openSettings('anthropic'),
 });
 
 // The address decides what is open, so reloading and Back work as expected:
@@ -641,7 +670,7 @@ $('test-reminder').onclick = async () => {
 };
 
 // GitHub and the calendar: their input, and whether Remove was pressed.
-const OPTIONAL = { github: 'github-token', calendar: 'calendar-address' };
+const OPTIONAL = { github: 'github-token', calendar: 'calendar-address', anthropic: 'anthropic-key' };
 const removing = new Set();
 function markRemoved(service, on) {
   const input = $(OPTIONAL[service]);
@@ -658,6 +687,7 @@ for (const service of Object.keys(OPTIONAL)) $(`${service}-remove`).onclick = ()
 function openSettings(focus) {
   $('settings-title').textContent = status.configured ? 'Settings' : 'Connect to Jira and Tempo';
   $('display').hidden = $('optional-keys').hidden = !status.configured;
+  $('ai-keys').hidden = !status.configured || !status.ai;
   $('jira-url').value = status.jiraUrl.replace('https://', '');
   $('email').value = status.email;
   $('region').value = status.region;
@@ -698,7 +728,7 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
     await request('POST', 'settings', {
       jiraUrl: $('jira-url').value, email: $('email').value, region: $('region').value,
       jiraToken: $('jira-token').value, tempoToken: $('tempo-token').value,
-      githubToken: optional('github'), calendarAddress: optional('calendar'), commitEmails: emails,
+      githubToken: optional('github'), calendarAddress: optional('calendar'), anthropicKey: optional('anthropic'), commitEmails: emails,
     });
     for (const service of changedKeys) dashboard.reset(service);
     const before = status;

@@ -300,6 +300,7 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
   return {
     // After its key changed: what it showed may belong to another account.
     reset(service) {
+      if (!cards[service]) return;
       forget(`${service}?`);
       cards[service].fresh.clear();
       cards[service].data = null;
@@ -313,6 +314,20 @@ export function createDashboard({ ready, services, logged, logTime, connect }) {
       if (owner !== shownOwner) for (const c of Object.values(cards)) c.day = null; // so nothing of the other account stays
       shownOwner = owner;
       for (const c of Object.values(cards)) load(c);
+    },
+    // What the cards hold for the open day, for suggesting jobs: tasks, notices,
+    // activity, commits and calendar, each null when not loaded or not connected.
+    async contents() {
+      const out = { tasks: null, notices: null, activity: null, commits: null, calendar: null };
+      for (const [card, c] of Object.entries(cards)) {
+        if (!connected(c) || c.day !== day) continue;
+        for (const tab of Object.keys(c.tabs ?? { [card]: '' })) {
+          const path = c.path(tab);
+          const fresh = c.fresh.get(path);
+          out[tab] = (fresh && await fresh.answer.catch(() => null)) ?? recall(path)?.data ?? (tab === c.tab ? c.data : null);
+        }
+      }
+      return out;
     },
     // Draws again what is there, such as after logging time.
     draw() { for (const c of Object.values(cards)) draw(c); },

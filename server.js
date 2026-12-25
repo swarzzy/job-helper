@@ -4,6 +4,7 @@
 
 import { createApp } from './lib/app.js';
 import { createStore } from './lib/store.js';
+import { createSuggester } from './lib/suggest.js';
 
 const fake = process.argv.includes('--fake');
 const fixed = Number(process.env.PORT); // exactly this port, or stop
@@ -20,15 +21,16 @@ let options;
 if (fake) {
   const { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } = await import('./fake/fake-api.js');
   const { FAKE_CALENDAR, FAKE_GITHUB_TOKEN } = await import('./fake/fake-services.js');
+  const { createFakeSuggester } = await import('./fake/fake-suggest.js');
   const base = await createFakeApi({ delayMs: 600 }).start();
   const sample = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN, githubToken: FAKE_GITHUB_TOKEN, calendarAddress: FAKE_CALENDAR };
   const empty = process.argv.includes('--setup');
   // Sample mode never reads or writes the settings file: changes last until it stops.
   let saved = empty ? null : sample;
-  options = { notify, fixedBases: { jira: base, tempo: base, github: base, calendar: base }, store: { load: async () => saved, save: async (c) => { saved = c; } } };
+  options = { notify, createSuggester: () => createFakeSuggester(), fixedBases: { jira: base, tempo: base, github: base, calendar: base }, store: { load: async () => saved, save: async (c) => { saved = c; } } };
   if (empty) console.log(`Setup values: sample.atlassian.net, ${FAKE_EMAIL}, ${FAKE_JIRA_TOKEN}, ${FAKE_TEMPO_TOKEN}\nFor the dashboard: ${FAKE_GITHUB_TOKEN}, ${FAKE_CALENDAR}`);
 } else {
-  options = { notify, store: createStore() }; // in %APPDATA%\jobs-tool, with the tokens encrypted
+  options = { notify, createSuggester, store: createStore() }; // in %APPDATA%\jobs-tool, with the tokens encrypted
 }
 
 try {

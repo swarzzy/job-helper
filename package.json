@@ -23,5 +23,8 @@
     "test": "node --test test/*.test.js",
     "demo": "node demo/serve.mjs",
     "demo:build": "node demo/build.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
   }
 }

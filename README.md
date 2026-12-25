@@ -1,6 +1,6 @@
 # Jobs
 
-A bloat-free, fast frontend for the [Tempo](https://www.tempo.io/) API in Jira Cloud. It runs locally with your own API tokens and needs only Node.js: no dependencies, no build step.
+A bloat-free, fast frontend for the [Tempo](https://www.tempo.io/) API in Jira Cloud. It runs locally with your own API tokens and needs only Node.js: no build step, and one optional dependency, for AI suggestions.
 
 **[Try the demo](https://swarzzy.github.io/job-helper/)** with sample data, right in your browser.
 
@@ -14,6 +14,7 @@ A bloat-free, fast frontend for the [Tempo](https://www.tempo.io/) API in Jira C
 Needs [Node.js](https://nodejs.org/) 22 or newer.
 
 ```sh
+npm install      # only for suggested jobs; everything else runs without it
 npm start        # http://localhost:5178, or the next free port up to 5188
 npm run fake     # sample data, no tokens: http://localhost:5179
 ```
@@ -61,13 +62,19 @@ GitHub and Google Calendar are optional; add them in **Settings**, where each fi
 
 Commits with an email that isn't on your GitHub account can be added under **Other commit emails**.
 
+### Suggested jobs
+
+Under the day, **Suggest jobs** sends what the cards show for that day to Claude, with the day's entries and required hours, and lists suggested entries for the time not logged yet. Each has its task, length, job type, description and the evidence; **+ Log** opens the usual window with them filled in, and nothing is logged until you save it. Claude uses only that data: no other tools and no web.
+
+It needs `npm install` and an **Anthropic API key** in Settings, or a computer signed in with `ant auth login` (or `ANTHROPIC_API_KEY` set). Each suggestion costs a few cents on your Anthropic account, and Anthropic keeps requests for up to 30 days, so check that your company allows sending this data.
+
 ## Keyboard
 
 `N` log time · `←` `→` previous or next week or day · `D` week or dashboard · `R` reload · `Ctrl+Enter` save · `Esc` close
 
 ## Tokens
 
-Kept in `%APPDATA%\jobs-tool` (`~/.config/jobs-tool` elsewhere). Tokens and the calendar address go in `keys.dat`, encrypted with DPAPI for your Windows account; on Linux and macOS in `keys.json`, readable only by you. Each is sent only to its own service, never to the page. The server listens on `127.0.0.1` only.
+Kept in `%APPDATA%\jobs-tool` (`~/.config/jobs-tool` elsewhere). Tokens, the Anthropic key and the calendar address go in `keys.dat`, encrypted with DPAPI for your Windows account; on Linux and macOS in `keys.json`, readable only by you. Each is sent only to its own service, never to the page. The server listens on `127.0.0.1` only.
 
 ## Notes
 

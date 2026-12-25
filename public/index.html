@@ -197,6 +197,20 @@
             <p><b>Permissions:</b> none to choose. The address can only read, but it shows every event, with its details, to anyone who has it. If it leaks, choose <b>Reset</b> next to it.</p>
             <p>If it is missing, your company has turned it off.</p>
           </details>
+          <div id="ai-keys" class="stack-keys">
+            <h3>Suggested jobs, optional</h3>
+            <label>Anthropic API key <span class="key-field"><input id="anthropic-key" type="password" autocomplete="off"><button type="button" id="anthropic-remove">Remove</button></span></label>
+            <details class="guide">
+              <summary>How to create it</summary>
+              <ol>
+                <li>Sign in at <a href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer">platform.claude.com</a> with a Claude Console account, which is separate from a claude.ai account, and open <b>Settings, API keys</b>.</li>
+                <li>Choose <b>Create key</b>, give it a name, such as Jobs, and copy it. It is shown only once.</li>
+                <li>The account needs credits or a payment method: each suggestion costs a few cents.</li>
+              </ol>
+              <p><b>Or leave it empty</b> if this computer is signed in with Anthropic's <code>ant</code> tool (<code>ant auth login</code>) or has <code>ANTHROPIC_API_KEY</code> set.</p>
+              <p><b>What is sent:</b> only when you choose <b>Suggest jobs</b>, what the four cards show for that day, the day's entries, its required hours and the job type names. Nothing else, and nothing is logged until you save it. Anthropic keeps requests for up to 30 days.</p>
+            </details>
+          </div>
         </div>
         <p class="hint">All keys are kept on this computer, encrypted on Windows. Each is sent only to its own service.</p>
       </fieldset>

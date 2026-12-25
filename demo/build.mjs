@@ -11,7 +11,7 @@ await rm(out, { recursive: true, force: true });
 await copy('public/', './');
 // The same paths as in the repository, so their imports work unchanged.
 await mkdir(new URL('lib/', out));
-for (const file of ['handler', 'api', 'github', 'calendar']) await copy(`lib/${file}.js`);
+for (const file of ['handler', 'api', 'github', 'calendar', 'reminders', 'suggest']) await copy(`lib/${file}.js`);
 await copy('fake/');
 await copy('public/time.js'); // lib/handler.js imports it from ../public/
 await copy('demo/demo.js', 'demo.js');

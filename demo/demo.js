@@ -4,6 +4,7 @@
 import { createHandler } from './lib/handler.js';
 import { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } from './fake/fake-api.js';
 import { FAKE_CALENDAR, FAKE_GITHUB_TOKEN } from './fake/fake-services.js';
+import { createFakeSuggester } from './fake/fake-suggest.js';
 
 const FAKE = 'https://fake.invalid'; // the services' address; nothing is sent there
 const ROOT = new URL('./', import.meta.url).pathname; // where the site is, such as /job-helper/
@@ -13,6 +14,7 @@ fake.state.base = FAKE; // icon addresses start with it
 const sample = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN, githubToken: FAKE_GITHUB_TOKEN, calendarAddress: FAKE_CALENDAR };
 const handle = await createHandler({
   fixedBases: { jira: FAKE, tempo: FAKE, github: FAKE, calendar: FAKE },
+  createSuggester: () => createFakeSuggester(),
   store: { load: async () => sample, save: async () => {} }, // everything is forgotten on reload
 });
 
