@@ -268,7 +268,7 @@ const suggestions = createSuggestions({
   }),
   logTime: ({ jobType, ...preset }) => openEntry({ preset: { ...preset, attributes: jobTypeNamed(jobType) }, date: day }),
   loggedOn: (issue) => (hasDay() ? sum(onDay(day).filter((e) => e.issueId === issue.id)) : 0),
-  settings: () => openSettings('anthropic'),
+  settings: () => { openSettings(); $('ai-via').focus(); },
 });
 
 // The address decides what is open, so reloading and Back work as expected:
@@ -669,6 +669,10 @@ $('test-reminder').onclick = async () => {
   } catch (e) { remindersSay(e.message, true); }
 };
 
+// The Anthropic key matters only when suggestions go through the API.
+function showVia() { $('anthropic-field').hidden = $('anthropic-guide').hidden = $('ai-via').value !== 'api'; }
+$('ai-via').onchange = showVia;
+
 // GitHub and the calendar: their input, and whether Remove was pressed.
 const OPTIONAL = { github: 'github-token', calendar: 'calendar-address', anthropic: 'anthropic-key' };
 const removing = new Set();
@@ -688,6 +692,8 @@ function openSettings(focus) {
   $('settings-title').textContent = status.configured ? 'Settings' : 'Connect to Jira and Tempo';
   $('display').hidden = $('optional-keys').hidden = !status.configured;
   $('ai-keys').hidden = !status.configured || !status.ai;
+  $('ai-via').value = status.aiVia ?? 'claude-code';
+  showVia();
   $('jira-url').value = status.jiraUrl.replace('https://', '');
   $('email').value = status.email;
   $('region').value = status.region;
@@ -728,7 +734,7 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
     await request('POST', 'settings', {
       jiraUrl: $('jira-url').value, email: $('email').value, region: $('region').value,
       jiraToken: $('jira-token').value, tempoToken: $('tempo-token').value,
-      githubToken: optional('github'), calendarAddress: optional('calendar'), anthropicKey: optional('anthropic'), commitEmails: emails,
+      githubToken: optional('github'), calendarAddress: optional('calendar'), anthropicKey: optional('anthropic'), aiVia: $('ai-via').value, commitEmails: emails,
     });
     for (const service of changedKeys) dashboard.reset(service);
     const before = status;

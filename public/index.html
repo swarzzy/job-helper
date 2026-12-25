@@ -198,17 +198,28 @@
             <p>If it is missing, your company has turned it off.</p>
           </details>
           <div id="ai-keys" class="stack-keys">
-            <h3>Suggested jobs, optional</h3>
-            <label>Anthropic API key <span class="key-field"><input id="anthropic-key" type="password" autocomplete="off"><button type="button" id="anthropic-remove">Remove</button></span></label>
-            <details class="guide">
+            <h3>Suggested jobs</h3>
+            <label>Ask Claude through
+              <select id="ai-via">
+                <option value="claude-code">Claude Code on this computer</option>
+                <option value="api">Anthropic API key</option>
+              </select>
+            </label>
+            <details class="guide" id="ai-via-guide">
+              <summary>How it works</summary>
+              <p><b>Claude Code on this computer:</b> uses the <code>claude</code> command and the account it is signed in with, such as your company's Claude plan. No key needed. Install it from <a href="https://claude.com/claude-code" target="_blank" rel="noopener noreferrer">claude.com/claude-code</a>, then run <code>claude</code> in a terminal once and sign in. Suggestions count towards that plan's usage. It runs with no tools, MCP servers or settings files, so it reads only what is sent.</p>
+              <p><b>Anthropic API key:</b> a key from a Claude Console account, billed per use, a few cents a suggestion.</p>
+              <p><b>What is sent:</b> only when you choose <b>Suggest jobs</b>, what the four cards show for that day, the day's entries, its required hours and the job type names. Nothing else, and nothing is logged until you save it.</p>
+            </details>
+            <label id="anthropic-field">Anthropic API key <span class="key-field"><input id="anthropic-key" type="password" autocomplete="off"><button type="button" id="anthropic-remove">Remove</button></span></label>
+            <details class="guide" id="anthropic-guide">
               <summary>How to create it</summary>
               <ol>
                 <li>Sign in at <a href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer">platform.claude.com</a> with a Claude Console account, which is separate from a claude.ai account, and open <b>Settings, API keys</b>.</li>
                 <li>Choose <b>Create key</b>, give it a name, such as Jobs, and copy it. It is shown only once.</li>
-                <li>The account needs credits or a payment method: each suggestion costs a few cents.</li>
+                <li>The account needs credits or a payment method.</li>
               </ol>
               <p><b>Or leave it empty</b> if this computer is signed in with Anthropic's <code>ant</code> tool (<code>ant auth login</code>) or has <code>ANTHROPIC_API_KEY</code> set.</p>
-              <p><b>What is sent:</b> only when you choose <b>Suggest jobs</b>, what the four cards show for that day, the day's entries, its required hours and the job type names. Nothing else, and nothing is logged until you save it. Anthropic keeps requests for up to 30 days.</p>
             </details>
           </div>
         </div>

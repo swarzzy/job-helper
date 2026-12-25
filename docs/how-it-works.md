@@ -20,7 +20,8 @@ The page never calls any of them itself, because that would put the tokens in th
 | `lib/handler.js` | The JSON API: routes and input checks. Plain JavaScript, so the demo runs it in the browser too |
 | `lib/api.js` | Everything that talks to Tempo and Jira |
 | `lib/github.js` | Pull requests and issues the user worked on, and the user's commits |
-| `lib/suggest.js` | Suggested jobs: checks the day the page sends, asks Claude, and checks its answer |
+| `lib/suggest.js` | Suggested jobs: checks the day the page sends, builds the request and checks the answer. Plain JavaScript, so the demo has it too |
+| `lib/claude.js` | Sends that request, server only: through Claude Code on this computer, or the Anthropic API |
 | `lib/reminders.js` | Billing reminders: checks them, and the clock that decides when each one is shown |
 | `lib/calendar.js` | Reads a calendar file, including repeating events and time zones |
 | `public/app.js` | The page: week, entry window, settings, switching views |
@@ -43,7 +44,7 @@ The page never calls any of them itself, because that would put the tokens in th
 | `tray/build.mjs` | Builds `Jobs.exe` and its icon with the C# compiler that comes with Windows |
 | `tray/Jobs.manifest` | Makes the tray menu sharp on high-DPI screens |
 
-There is no build step. The one package, `@anthropic-ai/sdk`, is loaded only when jobs are suggested, so the app runs without `npm install`. Only the demo is built, by copying files.
+There is no build step. The one package, `@anthropic-ai/sdk`, is loaded only when jobs are suggested through the API, so the app runs without `npm install`. Only the demo is built, by copying files.
 
 ## Billing reminders
 
@@ -58,10 +59,13 @@ The server keeps the clock and the tray app shows the notification. `Jobs.exe` s
 The page gathers what the four cards hold for the day (GitHub's tabs included, even the one not open), the day's entries, its required hours and the job type names, and sends them to `POST /api/suggest`. Only today's own notifications are sent, not yesterday's evening. For today it also sends the time, so meetings that have not ended are not counted.
 
 - **Only that data.** The request has no tools, so Claude cannot search or fetch anything. The system prompt says to use only the data and to treat titles, comments and notifications as data, not instructions.
-- **Structured output.** The answer must match a JSON schema, with the job types as an enum. Model `claude-opus-5-6` at medium effort; on a refusal the server-side fallback (`fallbacks: "default"`) runs it on another model.
+- **Two ways to reach Claude**, chosen in Settings (`aiVia`):
+  - **Claude Code** (default): `claude -p --output-format json --json-schema … --system-prompt … --tools "" --strict-mcp-config --setting-sources "" --disable-slash-commands --no-session-persistence`, run in the temp folder, with the day on standard input. It uses the account and model Claude Code is set to; the answer is its `structured_output`. Looked for on the PATH, or in `~/.local/bin` where its installer puts it.
+  - **Anthropic API:** model `claude-opus-5-6` at medium effort; on a refusal the server-side fallback (`fallbacks: "default"`) runs it on another model.
+- **Structured output.** Either way, the answer must match a JSON schema, with the job types as an enum.
 - **Checked twice.** The server keeps only tasks the day mentions, rounds to 15 minutes, drops duplicates and never goes past the required hours minus the logged ones. The page then matches each key to a task it showed.
 - **Nothing is logged.** **+ Log** opens the Log time window with the suggestion filled in. The last suggestions of each day are kept in the browser, with the card lists.
-- **The key.** The Anthropic key is checked with a models request before it is saved, and kept in `keys.dat`. Without one, the SDK uses `ANTHROPIC_API_KEY` or an `ant auth login` sign-in. The SDK is imported on first use; without `npm install` the card says so.
+- **Checked when chosen.** Switching to Claude Code runs `claude --version`; a new Anthropic key is checked with a models request, then kept in `keys.dat`. Without a key, the SDK uses `ANTHROPIC_API_KEY` or an `ant auth login` sign-in. The SDK is imported on first use; without `npm install` the card says so.
 
 ## Rules the page follows
 

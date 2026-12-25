@@ -4,7 +4,7 @@
 
 import { createApp } from './lib/app.js';
 import { createStore } from './lib/store.js';
-import { createSuggester } from './lib/suggest.js';
+import { createSuggester } from './lib/claude.js';
 
 const fake = process.argv.includes('--fake');
 const fixed = Number(process.env.PORT); // exactly this port, or stop

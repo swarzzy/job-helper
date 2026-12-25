@@ -1,6 +1,6 @@
 # Jobs
 
-A bloat-free, fast frontend for the [Tempo](https://www.tempo.io/) API in Jira Cloud. It runs locally with your own API tokens and needs only Node.js: no build step, and one optional dependency, for AI suggestions.
+A bloat-free, fast frontend for the [Tempo](https://www.tempo.io/) API in Jira Cloud. It runs locally with your own API tokens and needs only Node.js: no build step, and one optional dependency.
 
 **[Try the demo](https://swarzzy.github.io/job-helper/)** with sample data, right in your browser.
 
@@ -14,7 +14,7 @@ A bloat-free, fast frontend for the [Tempo](https://www.tempo.io/) API in Jira C
 Needs [Node.js](https://nodejs.org/) 22 or newer.
 
 ```sh
-npm install      # only for suggested jobs; everything else runs without it
+npm install      # only for suggested jobs through the Anthropic API
 npm start        # http://localhost:5178, or the next free port up to 5188
 npm run fake     # sample data, no tokens: http://localhost:5179
 ```
@@ -66,7 +66,7 @@ Commits with an email that isn't on your GitHub account can be added under **Oth
 
 Under the day, **Suggest jobs** sends what the cards show for that day to Claude, with the day's entries and required hours, and lists suggested entries for the time not logged yet. Each has its task, length, job type, description and the evidence; **+ Log** opens the usual window with them filled in, and nothing is logged until you save it. Claude uses only that data: no other tools and no web.
 
-It needs `npm install` and an **Anthropic API key** in Settings, or a computer signed in with `ant auth login` (or `ANTHROPIC_API_KEY` set). Each suggestion costs a few cents on your Anthropic account, and Anthropic keeps requests for up to 30 days, so check that your company allows sending this data.
+By default it asks **Claude Code on this computer**: install it from [claude.com/claude-code](https://claude.com/claude-code), run `claude` once and sign in, with your own or your company's Claude plan. No key needed; it runs with no tools, MCP servers or settings files. In Settings you can switch to an **Anthropic API key** instead, which needs `npm install` and a Claude Console account (`ant auth login`, or paste a key). Either way, check that your company allows sending this data.
 
 ## Keyboard
 

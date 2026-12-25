@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createFakeApi, FAKE_EMAIL, FAKE_JIRA_TOKEN, FAKE_TEMPO_TOKEN } from '../fake/fake-api.js';
 import { createFakeSuggester } from '../fake/fake-suggest.js';
 import { createApp } from '../lib/app.js';
-import { readDay, readAnswer, buildRequest, createSuggester, MODEL } from '../lib/suggest.js';
+import { readDay, readAnswer, buildRequest, MODEL } from '../lib/suggest.js';
+import { createApiSuggester as createSuggester, createClaudeCodeSuggester, claudeCodeArgs, runCommand } from '../lib/claude.js';
 
 const DAY = {
   date: '2026-12-21', weekday: 'Monday', requiredMinutes: 480, jobTypes: ['Coding', 'Validation & Verification', 'Meeting'],
@@ -97,6 +98,37 @@ test('what goes wrong with Claude is said plainly', async () => {
   assert.match(missing.message, /npm install/);
 });
 
+test('Claude Code on this computer: no tools, the day on standard input, the structured answer read', async () => {
+  const runs = [];
+  const answer = { type: 'result', subtype: 'success', is_error: false, result: '{}', structured_output: { suggestions: [{ key: 'PROJ-2', minutes: 90, jobType: 'Coding', description: 'Search', reason: 'Commits' }], note: '' } };
+  const s = createClaudeCodeSuggester({ run: async (args, input) => { runs.push({ args, input }); return { code: 0, out: `${JSON.stringify(answer)}\n`, err: '' }; } });
+  const out = await s.suggest(readDay(DAY));
+  assert.deepEqual(out.suggestions.map((x) => [x.key, x.minutes]), [['PROJ-2', 90]]);
+  const { args, input } = runs[0];
+  assert.equal(args[args.indexOf('--tools') + 1], ''); // no tools at all
+  assert.ok(args.includes('--strict-mcp-config') && args.includes('--no-session-persistence'));
+  assert.equal(args[args.indexOf('--setting-sources') + 1], '');
+  assert.deepEqual(JSON.parse(args[args.indexOf('--json-schema') + 1]).required, ['suggestions', 'note']);
+  assert.match(args[args.indexOf('--system-prompt') + 1], /Use only that data/);
+  assert.match(input, /^<dashboard>/); // the day is not on the command line
+  assert.deepEqual(claudeCodeArgs(buildRequest(readDay(DAY))), args);
+});
+
+test('what goes wrong with Claude Code is said plainly', async () => {
+  const day = readDay(DAY);
+  const with_ = (run) => createClaudeCodeSuggester({ run }).suggest(day).then(() => null, (e) => e);
+  assert.match((await with_(async () => { throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }); })).message, /Claude Code was not found/);
+  assert.match((await with_(async () => ({ code: 1, out: JSON.stringify({ is_error: true, result: 'Not logged in · Please run /login' }), err: '' }))).message, /not signed in/);
+  assert.match((await with_(async () => ({ code: 0, out: 'garbage', err: 'boom' }))).message, /Claude Code: boom/);
+  assert.match((await with_(async () => { throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }); })).message, /too long/);
+});
+
+test('commands get their input on standard input', async () => {
+  const { code, out } = await runCommand(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], 'hello');
+  assert.deepEqual([code, out], [0, 'hello']);
+  await assert.rejects(runCommand('no-such-command-here', [], ''), { code: 'ENOENT' });
+});
+
 async function setup(t, config) {
   const fake = createFakeApi({ seed: false });
   const base = await fake.start();
@@ -104,7 +136,7 @@ async function setup(t, config) {
   const checked = [];
   const app = await createApp({
     fixedBases: { jira: base, tempo: base, github: base, calendar: base },
-    createSuggester: ({ apiKey }) => ({ ...createFakeSuggester({ delayMs: 0 }), check: async () => { checked.push(apiKey()); } }),
+    createSuggester: ({ via, apiKey }) => ({ ...createFakeSuggester({ delayMs: 0 }), check: async () => { checked.push(`${via()} ${apiKey() ?? ''}`); } }),
     store: { load: async () => config, save: async (c) => saved.push(c) },
   });
   const url = await app.start(0);
@@ -127,8 +159,10 @@ test('suggestions through the local API, and the Anthropic key in Settings', asy
   assert.match(body.note, /1 calendar event has no task key/);
   assert.equal((await call('POST', 'suggest', { date: 'x' })).status, 400);
 
-  await call('POST', 'settings', { ...settings, jiraUrl: 'sample.atlassian.net', jiraToken: '', tempoToken: '', anthropicKey: ' sk-new ' });
-  assert.deepEqual(checked, ['sk-new']); // checked before saving
+  assert.equal((await call('GET', 'status')).body.aiVia, 'claude-code'); // the default
+  await call('POST', 'settings', { ...settings, jiraUrl: 'sample.atlassian.net', jiraToken: '', tempoToken: '', aiVia: 'api', anthropicKey: ' sk-new ' });
+  assert.deepEqual(checked, ['api sk-new']); // checked before saving
+  assert.equal((await call('GET', 'status')).body.aiVia, 'api');
   assert.equal(saved.at(-1).anthropicKey, 'sk-new');
   assert.equal((await call('GET', 'status')).body.anthropic, true);
   await call('POST', 'settings', { ...settings, jiraUrl: 'sample.atlassian.net', jiraToken: '', tempoToken: '', anthropicKey: null });
