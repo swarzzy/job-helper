@@ -68,6 +68,8 @@ Under the day, **Suggest jobs** sends what the cards show for that day to Claude
 
 By default it asks **Claude Code on this computer**: install it from [claude.com/claude-code](https://claude.com/claude-code), run `claude` once and sign in, with your own or your company's Claude plan. No key needed; it runs with no tools, MCP servers or settings files. In Settings you can switch to an **Anthropic API key** instead, which needs `npm install` and a Claude Console account (`ant auth login`, or paste a key). Either way, check that your company allows sending this data.
 
+**Details**, under the suggestions, shows the run: what was sent, Claude's answer, which suggestions the checks left out, the model, time and cost. Each run, failed ones too, is also saved as a file in `%APPDATA%\jobs-tool\suggestions\` (the newest 200).
+
 ## Keyboard
 
 `N` log time · `←` `→` previous or next week or day · `D` week or dashboard · `R` reload · `Ctrl+Enter` save · `Esc` close

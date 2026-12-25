@@ -16,7 +16,7 @@ export function h(tag, props = {}, ...children) {
 }
 
 class RequestError extends Error {
-  constructor(message, { uncertain = false, halfDone = false } = {}) { super(message); Object.assign(this, { uncertain, halfDone }); }
+  constructor(message, { uncertain = false, halfDone = false, logId = null } = {}) { super(message); Object.assign(this, { uncertain, halfDone, logId }); }
 }
 
 export async function request(method, path, body) {
@@ -80,7 +80,7 @@ export function setBusy(dialog, text) {
   dialog.querySelector('form').inert = !!text;
   if (text) busy.firstElementChild.replaceChildren(...spinner(text));
 }
-export const isBusy = (dialog) => !dialog.querySelector(':scope > .busy').hidden;
+export const isBusy = (dialog) => dialog.querySelector(':scope > .busy')?.hidden === false; // a dialog without the cover is never busy
 
 export function say(id, text, ok = false) {
   $(id).textContent = text;

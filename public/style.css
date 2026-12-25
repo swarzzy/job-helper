@@ -257,6 +257,20 @@ dialog h3 { margin-bottom: 8px; font-size: 12px; letter-spacing: .02em; text-tra
 #optional-keys h3 { margin: 10px 0 -2px; }
 .stack-keys { display: flex; flex-direction: column; gap: 10px; }
 
+/* The log of a suggestion run */
+button.link { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+button.link:hover:not(:disabled) { background: none; color: var(--text); }
+.log-dialog h2 { margin-bottom: 14px; }
+.log-dialog h3 { margin: 18px 0 8px; }
+.log-dialog footer { display: flex; gap: 8px; margin-top: 18px; }
+.log-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 13px; }
+.log-facts dt { color: var(--muted); }
+.log-facts dd { margin: 0; overflow-wrap: anywhere; }
+.log-part { margin-bottom: 6px; }
+.log-part summary { cursor: pointer; font-size: 13px; }
+.log-text { max-height: 340px; overflow: auto; margin: 6px 0 0; padding: 10px 12px; background: var(--raised); border-radius: 8px; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.log-busy { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+
 /* Suggested jobs, under the day on the dashboard */
 .suggest { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .suggest-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }

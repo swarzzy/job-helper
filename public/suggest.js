@@ -8,6 +8,58 @@ import { keeper, recall } from './saved.js';
 import { formatDuration, formatDate } from './time.js';
 import { jobTypeIcon } from './icons.js';
 
+// ---------------------------------------------------------------- The log of a run
+
+const money = (usd) => (usd == null ? null : usd === 0 ? 'None' : usd < 0.01 ? 'Under $0.01' : `$${usd.toFixed(2)}`);
+const VIA = { 'claude-code': 'Claude Code on this computer', api: 'Anthropic API', sample: 'Sample data' };
+let logDialog = null;
+
+// What was sent to Claude for one run, and what came back, in a window of its own.
+async function showLog(id) {
+  if (!logDialog) {
+    logDialog = h('dialog', { className: 'log-dialog', 'aria-labelledby': 'log-title' });
+    logDialog.closedBy = 'any';
+    document.body.append(logDialog);
+  }
+  const close = h('button', { type: 'button', textContent: 'Close', onclick: () => logDialog.close() });
+  const frame = (...content) => logDialog.replaceChildren(h('h2', { id: 'log-title', textContent: 'Suggestion run' }), ...content.filter(Boolean), h('footer', {}, h('span', { className: 'spacer' }), close));
+  frame(h('div', { className: 'log-busy', role: 'status' }, ...spinner('Loading the log')));
+  if (!logDialog.open) logDialog.showModal();
+  close.focus();
+  let log;
+  try { log = await request('GET', `suggest-log?id=${encodeURIComponent(id)}`); } catch (e) {
+    frame(h('p', { className: 'suggest-error', role: 'alert', textContent: e.message }));
+    return;
+  }
+  const pre = (value) => h('pre', { className: 'log-text', textContent: typeof value === 'string' ? value : JSON.stringify(value, null, 2) });
+  const part = (title, value, open = false) => h('details', { className: 'log-part', open }, h('summary', { textContent: title }), pre(value));
+  const kept = new Set((log.kept?.suggestions ?? []).map((s) => `${s.key} ${s.jobType}`));
+  const dropped = (log.answer?.suggestions ?? []).filter((s) => !kept.has(`${s.key} ${s.jobType}`));
+  const facts = [
+    ['When', new Date(log.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })],
+    ['For', formatDate(log.date, { weekday: 'long', day: 'numeric', month: 'long' })],
+    ['Through', VIA[log.via] ?? log.via ?? 'Not reached'],
+    ['Model', log.model],
+    ['Took', log.ms != null ? `${(log.ms / 1000).toFixed(1)} s` : null],
+    ['Tokens', log.inputTokens != null ? `${log.inputTokens.toLocaleString('en-GB')} in, ${(log.outputTokens ?? 0).toLocaleString('en-GB')} out` : null],
+    ['Cost', money(log.costUsd)],
+    ['Saved in', log.file],
+  ].filter(([, v]) => v);
+  frame(
+    h('dl', { className: 'log-facts' }, ...facts.flatMap(([k, v]) => [h('dt', { textContent: k }), h('dd', { textContent: v })])),
+    log.error ? h('p', { className: 'suggest-error', role: 'alert', textContent: log.error }) : null,
+    dropped.length ? h('p', { className: 'hint', textContent: `${dropped.length} of the suggestions Claude made ${dropped.length === 1 ? 'was' : 'were'} left out by the checks: a task not in the data, a duplicate, under 15 minutes or past the required hours.` }) : null,
+    h('h3', { textContent: 'Sent to Claude' }),
+    part('The day, as the dashboard shows it', log.sent.day, true),
+    part('Instructions', log.sent.system),
+    part('Answer format', log.sent.schema),
+    h('h3', { textContent: 'Came back' }),
+    log.answer ? part('The answer from Claude', log.answer, true) : null,
+    log.output ? part('What it printed', log.output, true) : null,
+    log.kept ? part('Shown after the checks', log.kept) : null,
+    !log.answer && !log.output ? h('p', { className: 'hint', textContent: 'Nothing came back.' }) : null);
+}
+
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const localDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -76,12 +128,15 @@ export function createSuggestions({ gather, logTime, loggedOn, settings }) {
     body.replaceChildren(
       ...(shown.suggestions.length ? shown.suggestions.map(row) : [quiet('Nothing to suggest: the cards show no more work to log.')]),
       shown.note ? quiet(shown.note) : null,
-      h('p', { className: 'suggest-foot', textContent: `Suggested ${at}. Check each one before saving.` }));
+      h('p', { className: 'suggest-foot' }, `Suggested ${at}. Check each one before saving. `, shown.log ? details(shown.log.id) : null));
   }
+
+  const details = (id, text = 'Details') => h('button', { type: 'button', className: 'link', textContent: text, onclick: () => showLog(id) });
 
   function fail(e) {
     const open = /Settings/.test(e.message) ? h('button', { type: 'button', textContent: 'Open Settings', onclick: () => settings() }) : null;
-    body.replaceChildren(h('p', { className: 'suggest-error', role: 'alert', textContent: e.message }), open, shown ? h('p', { className: 'suggest-foot', textContent: 'The last suggestions are kept.' }) : null);
+    body.replaceChildren(h('p', { className: 'suggest-error', role: 'alert', textContent: e.message }), open,
+      e.logId || shown ? h('p', { className: 'suggest-foot' }, shown ? 'The last suggestions are kept. ' : '', e.logId ? details(e.logId, 'What happened') : null) : null);
   }
 
   async function suggest() {
@@ -93,7 +148,7 @@ export function createSuggestions({ gather, logTime, loggedOn, settings }) {
       const { day, issues } = describeDay(forDay, await gather(forDay));
       const keep = keeper(`suggest?date=${forDay}`);
       const answer = await request('POST', 'suggest', day);
-      const result = { at: Date.now(), note: answer.note, suggestions: answer.suggestions.filter((s) => issues.has(s.key)).map((s) => ({ ...s, issue: issues.get(s.key) })) };
+      const result = { at: Date.now(), note: answer.note, log: answer.log ?? null, suggestions: answer.suggestions.filter((s) => issues.has(s.key)).map((s) => ({ ...s, issue: issues.get(s.key) })) };
       keep(result);
       if (mine !== run || forDay !== date) return;
       shown = result;

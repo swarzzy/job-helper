@@ -168,3 +168,67 @@ test('suggestions through the local API, and the Anthropic key in Settings', asy
   await call('POST', 'settings', { ...settings, jiraUrl: 'sample.atlassian.net', jiraToken: '', tempoToken: '', anthropicKey: null });
   assert.equal(saved.at(-1).anthropicKey, undefined);
 });
+
+test('every run is logged, failed ones too, and can be read back', async (t) => {
+  const { ApiError } = await import('../lib/api.js');
+  const settings = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN };
+  const fake = createFakeApi({ seed: false });
+  const base = await fake.start();
+  const logs = [];
+  let fail = false;
+  const app = await createApp({
+    fixedBases: { jira: base, tempo: base, github: base, calendar: base },
+    createSuggester: () => {
+      const rules = createFakeSuggester({ delayMs: 0 });
+      return { check: async () => {}, suggest: async (day) => { if (fail) throw Object.assign(new ApiError(502, 'Claude Code: boom'), { run: { via: 'claude-code', ms: 5, output: 'boom' } }); return rules.suggest(day); } };
+    },
+    store: { load: async () => settings, save: async () => {}, saveLog: async (l) => logs.push(l), loadLog: async () => null, logFile: (id) => `/logs/${id}.json` },
+  });
+  const url = await app.start(0);
+  t.after(async () => { await app.stop(); await fake.stop(); });
+  const call = async (method, path, body) => {
+    const res = await fetch(`${url}/api/${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+
+  const ok = await call('POST', 'suggest', DAY);
+  assert.equal(ok.body.log.via, 'sample');
+  const log = (await call('GET', `suggest-log?id=${ok.body.log.id}`)).body;
+  assert.equal(log.sent.day.date, DAY.date); // what was sent
+  assert.match(log.sent.system, /Use only that data/);
+  assert.deepEqual(log.kept.suggestions.map((s) => s.key), ok.body.suggestions.map((s) => s.key)); // and what was shown
+  assert.equal(log.file, `/logs/${ok.body.log.id}.json`);
+  assert.equal(logs.length, 1);
+
+  fail = true;
+  const bad = await call('POST', 'suggest', DAY);
+  assert.equal(bad.status, 502);
+  const failedLog = (await call('GET', `suggest-log?id=${bad.body.logId}`)).body;
+  assert.deepEqual([failedLog.error, failedLog.output], ['Claude Code: boom', 'boom']);
+  assert.equal((await call('GET', 'suggest-log?id=../keys')).status, 400);
+});
+
+test('logs are files in the settings folder, and only the newest are kept', async (t) => {
+  const { mkdtemp, readdir, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { createStore } = await import('../lib/store.js');
+  const folder = await mkdtemp(join(tmpdir(), 'jobs-logs-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const store = createStore({ folder, crypt: null });
+  for (let i = 0; i < 203; i++) await store.saveLog({ id: `2026-12-21T10-00-00-${String(i).padStart(3, '0')}`, n: i });
+  const files = await readdir(join(folder, 'suggestions'));
+  assert.equal(files.length, 200);
+  assert.ok(!files.includes('2026-12-21T10-00-00-000.json')); // the oldest went first
+  assert.equal((await store.loadLog('2026-12-21T10-00-00-202')).n, 202);
+  assert.equal(await store.loadLog('2026-01-01T00-00-00-000'), null);
+});
+
+test('a Claude Code run notes its model, cost, tokens and raw answer', async () => {
+  const structured = { suggestions: [{ key: 'PROJ-9', minutes: 60, jobType: '', description: 'x', reason: 'y' }], note: '' };
+  const out = JSON.stringify({ is_error: false, structured_output: structured, total_cost_usd: 0.031, usage: { input_tokens: 2, cache_creation_input_tokens: 1000, cache_read_input_tokens: 500, output_tokens: 300 }, modelUsage: { 'claude-opus-5-6': {} } });
+  const { suggestions, run } = await createClaudeCodeSuggester({ run: async () => ({ code: 0, out, err: '' }) }).suggest(readDay(DAY));
+  assert.deepEqual(suggestions, []); // PROJ-9 is not in the data
+  assert.deepEqual([run.via, run.model, run.costUsd, run.inputTokens, run.outputTokens], ['claude-code', 'claude-opus-5-6', 0.031, 1502, 300]);
+  assert.deepEqual(run.answer, structured); // what Claude said, before the checks
+});

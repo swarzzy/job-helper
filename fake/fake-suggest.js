@@ -28,7 +28,8 @@ export function createFakeSuggester({ delayMs = 1200 } = {}) {
         if (t.key && !out.some((s) => s.key === t.key)) out.push({ key: t.key, minutes: 30, jobType: '', description: 'Task review', reason: `You ${t.how || 'opened'} it in Jira.` });
       }
       const unlinked = day.calendar.filter((e) => !e.key && !e.allDay).length;
-      return readAnswer({ suggestions: out, note: unlinked ? `${unlinked} calendar event${unlinked === 1 ? ' has' : 's have'} no task key, so ${unlinked === 1 ? 'it is' : 'they are'} left out.` : '' }, day);
+      const answer = { suggestions: out, note: unlinked ? `${unlinked} calendar event${unlinked === 1 ? ' has' : 's have'} no task key, so ${unlinked === 1 ? 'it is' : 'they are'} left out.` : '' };
+      return { ...readAnswer(answer, day), run: { via: 'sample', model: 'sample rules, no AI', ms: delayMs, costUsd: 0, answer } };
     },
   };
 }
