@@ -232,3 +232,42 @@ test('a Claude Code run notes its model, cost, tokens and raw answer', async () 
   assert.deepEqual([run.via, run.model, run.costUsd, run.inputTokens, run.outputTokens], ['claude-code', 'claude-opus-5-6', 0.031, 1502, 300]);
   assert.deepEqual(run.answer, structured); // what Claude said, before the checks
 });
+
+test('the instructions can be edited in Settings, are used and logged, and reset to the default', async (t) => {
+  const { DEFAULT_PROMPT } = await import('../lib/suggest.js');
+  const settings = { jiraUrl: 'https://sample.atlassian.net', email: FAKE_EMAIL, region: 'global', jiraToken: FAKE_JIRA_TOKEN, tempoToken: FAKE_TEMPO_TOKEN, reminders: [{ id: 'r', time: '17:00', days: [1], message: '', on: true }] };
+  const fake = createFakeApi({ seed: false });
+  const base = await fake.start();
+  const saved = [];
+  const systems = [];
+  const app = await createApp({
+    fixedBases: { jira: base, tempo: base, github: base, calendar: base },
+    createSuggester: () => { const rules = createFakeSuggester({ delayMs: 0 }); return { check: async () => {}, suggest: (day, options) => { systems.push(options?.system); return rules.suggest(day); } }; },
+    store: { load: async () => settings, save: async (c) => saved.push(c) },
+  });
+  const url = await app.start(0);
+  t.after(async () => { await app.stop(); await fake.stop(); });
+  const call = async (method, path, body) => {
+    const res = await fetch(`${url}/api/${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+
+  assert.deepEqual((await call('GET', 'suggest-prompt')).body, { prompt: DEFAULT_PROMPT, edited: false, default: DEFAULT_PROMPT });
+  const put = await call('PUT', 'suggest-prompt', { prompt: '  Only suggest meetings.\r\nKeep it short.  ' });
+  assert.deepEqual([put.body.prompt, put.body.edited], ['Only suggest meetings.\nKeep it short.', true]);
+  assert.equal(saved.at(-1).suggestPrompt, 'Only suggest meetings.\nKeep it short.');
+  assert.equal(saved.at(-1).reminders.length, 1); // the rest of the settings stay
+
+  const { body } = await call('POST', 'suggest', DAY);
+  assert.equal(systems.at(-1), 'Only suggest meetings.\nKeep it short.'); // used
+  assert.equal((await call('GET', `suggest-log?id=${body.log.id}`)).body.sent.system, 'Only suggest meetings.\nKeep it short.'); // and logged
+
+  await call('POST', 'settings', { ...settings, jiraUrl: 'sample.atlassian.net', jiraToken: '', tempoToken: '' });
+  assert.equal(saved.at(-1).suggestPrompt, 'Only suggest meetings.\nKeep it short.'); // kept by Check and save
+
+  assert.equal((await call('PUT', 'suggest-prompt', { prompt: DEFAULT_PROMPT })).body.edited, false); // the default again
+  assert.equal(saved.at(-1).suggestPrompt, undefined);
+  await call('POST', 'suggest', DAY);
+  assert.equal(systems.at(-1), DEFAULT_PROMPT);
+  assert.equal((await call('PUT', 'suggest-prompt', { prompt: 'x'.repeat(20001) })).status, 400);
+});

@@ -257,6 +257,9 @@ dialog h3 { margin-bottom: 8px; font-size: 12px; letter-spacing: .02em; text-tra
 #optional-keys h3 { margin: 10px 0 -2px; }
 .stack-keys { display: flex; flex-direction: column; gap: 10px; }
 
+#suggest-prompt { margin-top: -6px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+#prompt-message.error { color: var(--danger); }
+
 /* The log of a suggestion run */
 button.link { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 button.link:hover:not(:disabled) { background: none; color: var(--text); }

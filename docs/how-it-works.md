@@ -65,6 +65,7 @@ The page gathers what the four cards hold for the day (GitHub's tabs included, e
 - **Structured output.** Either way, the answer must match a JSON schema, with the job types as an enum.
 - **Checked twice.** The server keeps only tasks the day mentions, rounds to 15 minutes, drops duplicates and never goes past the required hours minus the logged ones. The page then matches each key to a task it showed.
 - **Nothing is logged.** **+ Log** opens the Log time window with the suggestion filled in. The last suggestions of each day are kept in the browser, with the card lists.
+- **Editable instructions.** The system prompt is `DEFAULT_PROMPT` in `lib/suggest.js`. Settings can replace it (`suggestPrompt` in `settings.json`, at most 20,000 characters), saved as it is typed through `GET`/`PUT /api/suggest-prompt`; empty or the same as the default goes back to the default. The checks above, and having no tools, do not depend on it.
 - **Every run is logged.** The handler writes what was sent (instructions, the day, the answer format), Claude's raw answer or what it printed, what was shown after the checks, any error, and the model, time, tokens and cost (Claude Code reports cost; the API does not). The store keeps them as `suggestions/<id>.json` in the settings folder, the newest 200; the handler also keeps the last 20 in memory, for sample mode and the demo. `GET /api/suggest-log?id` reads one; a failed suggestion's error carries `logId`. **Details** under the suggestions shows it.
 - **Checked when chosen.** Switching to Claude Code runs `claude --version`; a new Anthropic key is checked with a models request, then kept in `keys.dat`. Without a key, the SDK uses `ANTHROPIC_API_KEY` or an `ant auth login` sign-in. The SDK is imported on first use; without `npm install` the card says so.
 
@@ -86,6 +87,8 @@ These are deliberate; keep them when changing things.
 | `PUT /api/reminders` | Saves the billing reminders, `[{ id, time, days, message, on }]` with `days` 0 (Sunday) to 6, at once. No key is checked |
 | `POST /api/reminders/test` | Shows a reminder now. 409 when the server was not started by the tray app |
 | `POST /api/suggest` | Suggested entries for a day, from what the dashboard shows: `{ suggestions: [{ key, minutes, jobType, description, reason }], note, log }` |
+| `GET /api/suggest-prompt` | The instructions for Claude: `{ prompt, edited, default }` |
+| `PUT /api/suggest-prompt` | Saves edited instructions; empty or the default resets them |
 | `GET /api/suggest-log?id` | One suggestion run: what was sent, what came back, model, time, cost, and the file it is saved in |
 | `GET /api/week?from&to` | Entries, work attributes and required hours |
 | `GET /api/titles?from&to` | `{}`, after learning the titles of that period |

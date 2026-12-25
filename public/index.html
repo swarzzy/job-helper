@@ -211,6 +211,13 @@
               <p><b>Anthropic API key:</b> a key from a Claude Console account, billed per use, a few cents a suggestion.</p>
               <p><b>What is sent:</b> only when you choose <b>Suggest jobs</b>, what the four cards show for that day, the day's entries, its required hours and the job type names. Nothing else, and nothing is logged until you save it.</p>
             </details>
+            <label for="suggest-prompt">Instructions for Claude</label>
+            <textarea id="suggest-prompt" rows="12" spellcheck="false" maxlength="20000"></textarea>
+            <div class="reminder-actions">
+              <button type="button" id="reset-prompt">Reset to default</button>
+              <span class="hint" id="prompt-message" role="status"></span>
+            </div>
+            <p class="hint">Saved as you type, and used from the next suggestion. The day's data follows these instructions, in &lt;dashboard&gt; tags. Whatever they say, the app keeps only tasks from that data, in 15-minute steps, up to the required hours, and Claude has no tools.</p>
             <label id="anthropic-field">Anthropic API key <span class="key-field"><input id="anthropic-key" type="password" autocomplete="off"><button type="button" id="anthropic-remove">Remove</button></span></label>
             <details class="guide" id="anthropic-guide">
               <summary>How to create it</summary>

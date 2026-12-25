@@ -669,6 +669,42 @@ $('test-reminder').onclick = async () => {
   } catch (e) { remindersSay(e.message, true); }
 };
 
+// The instructions for Claude: loaded with Settings, saved as they change.
+let promptSaving = 0;
+let promptDefault = '';
+function promptSay(text, error = false) {
+  $('prompt-message').textContent = text;
+  $('prompt-message').classList.toggle('error', error);
+}
+async function loadPrompt() {
+  promptSay('');
+  $('suggest-prompt').disabled = true;
+  try {
+    const { prompt, edited, default: original } = await request('GET', 'suggest-prompt');
+    promptDefault = original;
+    $('suggest-prompt').value = prompt;
+    $('reset-prompt').disabled = !edited;
+    promptSay(edited ? 'Edited.' : 'The default.');
+  } catch (e) { promptSay(e.message, true); }
+  $('suggest-prompt').disabled = false;
+}
+function savePrompt(text) {
+  clearTimeout(promptSaving);
+  promptSay('');
+  promptSaving = setTimeout(async () => {
+    try {
+      const { edited } = await request('PUT', 'suggest-prompt', { prompt: text });
+      $('reset-prompt').disabled = !edited;
+      promptSay(edited ? 'Saved.' : 'Saved: the default.');
+    } catch (e) { promptSay(e.message, true); }
+  }, 800);
+}
+$('suggest-prompt').oninput = () => savePrompt($('suggest-prompt').value);
+$('reset-prompt').onclick = () => {
+  $('suggest-prompt').value = promptDefault;
+  savePrompt('');
+};
+
 // The Anthropic key matters only when suggestions go through the API.
 function showVia() { $('anthropic-field').hidden = $('anthropic-guide').hidden = $('ai-via').value !== 'api'; }
 $('ai-via').onchange = showVia;
@@ -694,6 +730,7 @@ function openSettings(focus) {
   $('ai-keys').hidden = !status.configured || !status.ai;
   $('ai-via').value = status.aiVia ?? 'claude-code';
   showVia();
+  if (status.configured && status.ai) loadPrompt();
   $('jira-url').value = status.jiraUrl.replace('https://', '');
   $('email').value = status.email;
   $('region').value = status.region;
